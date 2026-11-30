@@ -191,5 +191,20 @@ public class RoomServiceTest {
         verifyNoInteractions(seatRepository);
     }
 
+    @Test
+    void requireRoomExists_whenMissing_throwsNotFound() {
+        when(roomRepository.existsById(5L)).thenReturn(false);
 
+        assertThatThrownBy(() -> service.requireRoomExists(5L))
+                .isInstanceOf(RoomNotFoundException.class);
+    }
+
+    @Test
+    void requireRoomExists_whenExists_doesNotThrow() {
+        when(roomRepository.existsById(5L)).thenReturn(true);
+
+        assertThatCode(() -> service.requireRoomExists(5L)).doesNotThrowAnyException();
+
+        verify(roomRepository).existsById(5L);
+    }
 }

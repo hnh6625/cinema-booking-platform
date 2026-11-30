@@ -21,7 +21,7 @@ import java.util.*;
 
 @Service
 @Transactional
-public class RoomService {
+public class RoomService implements RoomLookup{
     private final RoomRepository roomRepository;
     private final SeatRepository seatRepository;
     private final CinemaRepository cinemaRepository;
@@ -98,6 +98,15 @@ public class RoomService {
             }
         }
         return seats;
+
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireRoomExists(Long roomId) {
+        if (!roomRepository.existsById(roomId)) {
+            throw new RoomNotFoundException(roomId);
+        }
 
     }
 }

@@ -1,6 +1,7 @@
 package com.hnh6625.cinema.movie.service;
 
 import com.hnh6625.cinema.movie.dto.GenreResponse;
+import com.hnh6625.cinema.movie.dto.MovieInfo;
 import com.hnh6625.cinema.movie.dto.MovieRequest;
 import com.hnh6625.cinema.movie.dto.MovieResponse;
 import com.hnh6625.cinema.movie.entity.AgeRating;
@@ -155,5 +156,45 @@ public class MovieServiceTest {
         assertThat(movie.getTitle()).isEqualTo("Old title");
         assertThat(movie.getGenres()).isEmpty();
         assertThat(movie.getUpdatedAt()).isEqualTo(Instant.parse("2025-01-01T00:00:00Z"));
+    }
+
+    @Test
+    void getMovieInfo_whenMissing_throwsNotFound() {
+        when(movieRepository.findById(6L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getMovieInfo(6L))
+                .isInstanceOf(MovieNotFoundException.class);
+    }
+
+    @Test
+    void getMovieInfo_mapsDurationAndEndedFlag() {
+        when(movieRepository.findById(1L))
+                .thenReturn(Optional.of(movieWith(1L, 120, MovieStatus.ENDED)));
+        when(movieRepository.findById(2L))
+                .thenReturn(Optional.of(movieWith(2L, 95, MovieStatus.NOW_SHOWING)));
+        when(movieRepository.findById(3L))
+                .thenReturn(Optional.of(movieWith(3L, 80, MovieStatus.COMING_SOON)));
+
+        MovieInfo ended = service.getMovieInfo(1L);
+        MovieInfo showing = service.getMovieInfo(2L);
+        MovieInfo comingSoon = service.getMovieInfo(3L);
+
+        assertThat(ended.id()).isEqualTo(1L);
+        assertThat(ended.durationMinutes()).isEqualTo(120);
+        assertThat(ended.ended()).isTrue();
+
+        assertThat(showing.durationMinutes()).isEqualTo(95);
+        assertThat(showing.ended()).isFalse();
+
+        assertThat(comingSoon.durationMinutes()).isEqualTo(80);
+        assertThat(comingSoon.ended()).isFalse();
+
+    }
+
+    private Movie movieWith(Long id, int durationMinutes, MovieStatus status) {
+        Movie movie = new Movie("Title", "desc", durationMinutes, AgeRating.T13, status,
+                Set.of(), Instant.parse("2025-01-01T00:00:00Z"));
+        ReflectionTestUtils.setField(movie, "id", id);
+        return movie;
     }
 }
