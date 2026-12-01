@@ -20,7 +20,7 @@ import java.util.Set;
 
 @Service
 @Transactional
-public class MovieService implements MovieLookUp {
+public class MovieService implements MovieLookup {
     private final MovieRepository movieRepository;
     private final GenreRepository genreRepository;
     private final Clock clock;
