@@ -3,6 +3,7 @@ package com.hnh6625.cinema.showtime.service;
 import com.hnh6625.cinema.cinema.service.RoomLookup;
 import com.hnh6625.cinema.movie.dto.MovieInfo;
 import com.hnh6625.cinema.movie.service.MovieLookup;
+import com.hnh6625.cinema.reservation.service.ShowtimeSeatInitializer;
 import com.hnh6625.cinema.showtime.dto.ShowtimeRequest;
 import com.hnh6625.cinema.showtime.dto.ShowtimeResponse;
 import com.hnh6625.cinema.showtime.entity.Showtime;
@@ -26,13 +27,15 @@ public class ShowtimeService {
     private final MovieLookup movieLookup;
     private final RoomLookup roomLookup;
     private final Clock clock;
+    private final ShowtimeSeatInitializer seatInitializer;
 
     public ShowtimeService(ShowtimeRepository showtimeRepository, MovieLookup movieLookup,
-                           RoomLookup roomLookup, Clock clock) {
+                           RoomLookup roomLookup, Clock clock, ShowtimeSeatInitializer seatInitializer) {
         this.showtimeRepository = showtimeRepository;
         this.movieLookup = movieLookup;
         this.roomLookup = roomLookup;
         this.clock = clock;
+        this.seatInitializer = seatInitializer;
     }
 
     public ShowtimeResponse create(ShowtimeRequest request) {
@@ -62,6 +65,8 @@ public class ShowtimeService {
                 request.vipSurcharge(),
                 now
         ));
+
+        seatInitializer.initializeSeats(saved.getId(), saved.getRoomId());
         return ShowtimeResponse.from(saved);
     }
 }

@@ -81,6 +81,4 @@ public class ShowtimeSeatServiceIntegrationTest extends AbstractIntegrationTest 
                 .containsExactlyInAnyOrder(seat1, seat2);
 
     }
-
-
 }

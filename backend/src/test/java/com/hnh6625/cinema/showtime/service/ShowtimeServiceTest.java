@@ -5,6 +5,7 @@ import com.hnh6625.cinema.cinema.service.RoomLookup;
 import com.hnh6625.cinema.movie.dto.MovieInfo;
 import com.hnh6625.cinema.movie.exception.MovieNotFoundException;
 import com.hnh6625.cinema.movie.service.MovieLookup;
+import com.hnh6625.cinema.reservation.service.ShowtimeSeatInitializer;
 import com.hnh6625.cinema.showtime.dto.ShowtimeRequest;
 import com.hnh6625.cinema.showtime.dto.ShowtimeResponse;
 import com.hnh6625.cinema.showtime.entity.Showtime;
@@ -19,8 +20,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
@@ -39,6 +42,9 @@ public class ShowtimeServiceTest {
     private MovieLookup movieLookup;
     @Mock
     private RoomLookup roomLookup;
+    @Mock
+    private ShowtimeSeatInitializer seatInitializer;
+
     @Captor
     private ArgumentCaptor<Showtime> showtimeCaptor;
 
@@ -47,7 +53,7 @@ public class ShowtimeServiceTest {
     @BeforeEach
     void setUp() {
         service = new ShowtimeService(showtimeRepository, movieLookup, roomLookup,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), seatInitializer);
     }
 
     private ShowtimeRequest request(Instant start) {
@@ -140,5 +146,24 @@ public class ShowtimeServiceTest {
         assertThat(saved.getCreatedAt()).isEqualTo(NOW);
         assertThat(response.endTime()).isEqualTo(Instant.parse("2026-12-01T20:00:00Z"));
         assertThat(response.blockedUntil()).isEqualTo(Instant.parse("2026-12-01T20:15:00Z"));
+    }
+
+    @Test
+    void create_initializesSeatsOfTheRoomForTheSavedShowtime() {
+        Long movieId = 1L;
+        Long roomId = 2L;
+        Instant end = START.plus(Duration.ofMinutes(120));
+        Instant blockedUntil = end.plus(Duration.ofMinutes(15));
+
+        when(movieLookup.getMovieInfo(movieId)).thenReturn(new MovieInfo(movieId, 120, false));
+        when(showtimeRepository.existsOverlapping(roomId,START, blockedUntil)).thenReturn(false);
+
+        Showtime saved = new Showtime(movieId, roomId, START, end, blockedUntil, 100_000L, 20_000L, NOW);
+        ReflectionTestUtils.setField(saved, "id", 42L);
+        when(showtimeRepository.save(any(Showtime.class))).thenReturn(saved);
+
+        service.create(new ShowtimeRequest(movieId, roomId, START, 100_000L, 20_000L));
+
+        verify(seatInitializer).initializeSeats(42L, roomId);
     }
 }
