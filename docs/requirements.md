@@ -173,11 +173,14 @@ Rules: BR-11
 As an **Admin**, I want to **schedule a movie in a room at a given time with a base price** so that **customers can book it**.
 
 Acceptance criteria
-- [ ] The end time is derived from the movie duration.
-- [ ] A showtime that overlaps another in the same room (including the cleaning buffer) is rejected.
-- [ ] A showtime cannot start in the past or use an `ENDED` movie.
-- [ ] Creating a showtime makes every seat of the room available for that showtime.
-- [ ] A movie that has showtimes cannot be deleted.
+- [ ] An admin can schedule a showtime with a movie, a room, a start time, a base price and a VIP surcharge. Success returns `201`.
+- [ ] The end time is the start time plus the movie duration. The room stays blocked for 15 more minutes for cleaning.
+- [ ] A showtime that overlaps another in the same room (including the cleaning buffer) is rejected with `409`. A showtime that starts exactly when the room is free again is accepted.
+- [ ] A showtime cannot start in the past (starting exactly now is allowed) or use an `ENDED` movie (`400`).
+- [ ] An unknown movie or room returns `404`.
+- [ ] Creating a showtime makes every seat of the room available for that showtime, in the same transaction.
+- [ ] A movie or a room that has showtimes cannot be deleted (`409`).
+- [ ] Only admins can create showtimes (`401` without a token, `403` for a regular user).
 
 Rules: BR-08, BR-09, BR-10
 
