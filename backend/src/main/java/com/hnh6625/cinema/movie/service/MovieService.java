@@ -24,11 +24,13 @@ public class MovieService implements MovieLookup {
     private final MovieRepository movieRepository;
     private final GenreRepository genreRepository;
     private final Clock clock;
+    private final List<MovieDeletionGuard> deletionGuards;
 
-    public MovieService(MovieRepository movieRepository, GenreRepository genreRepository, Clock clock) {
+    public MovieService(MovieRepository movieRepository, GenreRepository genreRepository, Clock clock, List<MovieDeletionGuard> deletionGuards) {
         this.movieRepository = movieRepository;
         this.genreRepository = genreRepository;
         this.clock = clock;
+        this.deletionGuards = deletionGuards;
     }
 
     public MovieResponse create(MovieRequest request) {
@@ -60,7 +62,9 @@ public class MovieService implements MovieLookup {
     }
 
     public void delete(Long id) {
-        movieRepository.delete(findMovie(id));
+        Movie movie = findMovie(id);
+        deletionGuards.forEach(guard -> guard.assertCanDelete(id));
+        movieRepository.delete(movie);
     }
 
     private Movie findMovie(Long id) {

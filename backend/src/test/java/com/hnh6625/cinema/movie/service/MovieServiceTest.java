@@ -40,13 +40,20 @@ public class MovieServiceTest {
     private MovieRepository movieRepository;
     @Mock
     private GenreRepository genreRepository;
+    @Mock
+    private MovieDeletionGuard guard;
 
     private MovieService service;
 
+    private Clock clock;
     @BeforeEach
     void setUp() {
-        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        service = new MovieService(movieRepository, genreRepository, clock);
+        clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        service = new MovieService(movieRepository, genreRepository, clock, List.of());
+    }
+
+    private MovieService serviceWith(List<MovieDeletionGuard> guards) {
+        return new MovieService(movieRepository,genreRepository, clock, guards);
     }
 
     private MovieRequest request(String title, Set<Long> genreIds) {
@@ -133,6 +140,32 @@ public class MovieServiceTest {
     }
 
     @Test
+    void delete_whenAGuardRejects_throwsAndDeletesNothing() {
+        Movie movie = movieWithId(5L);
+        when(movieRepository.findById(5L)).thenReturn(Optional.of(movie));
+        doThrow(new IllegalStateException("blocked")).when(guard).assertCanDelete(5L);
+        MovieService serviceWithGuard = serviceWith(List.of(guard));
+
+        assertThatThrownBy(() -> serviceWithGuard.delete(5L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("blocked");
+
+        verify(movieRepository, never()).delete(any(Movie.class));
+    }
+
+    @Test
+    void delete_whenNoGuardRejects_askesEveryGuardThenDeletes() {
+        Movie movie = movieWithId(5L);
+        when(movieRepository.findById(5L)).thenReturn(Optional.of(movie));
+        MovieService serviceWithGuard = serviceWith(List.of(guard));
+
+        serviceWithGuard.delete(5L);
+
+        verify(guard).assertCanDelete(5L);
+        verify(movieRepository).delete(movie);
+    }
+
+    @Test
     void create_whenGenreIdUnknown_throwsAndSavesNothing() {
         Genre action = genreWithId(1L,"Action");
 
@@ -197,4 +230,6 @@ public class MovieServiceTest {
         ReflectionTestUtils.setField(movie, "id", id);
         return movie;
     }
+
+
 }
