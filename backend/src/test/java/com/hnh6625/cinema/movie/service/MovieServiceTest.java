@@ -1,6 +1,7 @@
 package com.hnh6625.cinema.movie.service;
 
 import com.hnh6625.cinema.movie.dto.GenreResponse;
+import com.hnh6625.cinema.movie.dto.MovieInfo;
 import com.hnh6625.cinema.movie.dto.MovieRequest;
 import com.hnh6625.cinema.movie.dto.MovieResponse;
 import com.hnh6625.cinema.movie.entity.AgeRating;
@@ -39,13 +40,20 @@ public class MovieServiceTest {
     private MovieRepository movieRepository;
     @Mock
     private GenreRepository genreRepository;
+    @Mock
+    private MovieDeletionGuard guard;
 
     private MovieService service;
 
+    private Clock clock;
     @BeforeEach
     void setUp() {
-        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        service = new MovieService(movieRepository, genreRepository, clock);
+        clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        service = new MovieService(movieRepository, genreRepository, clock, List.of());
+    }
+
+    private MovieService serviceWith(List<MovieDeletionGuard> guards) {
+        return new MovieService(movieRepository,genreRepository, clock, guards);
     }
 
     private MovieRequest request(String title, Set<Long> genreIds) {
@@ -132,6 +140,32 @@ public class MovieServiceTest {
     }
 
     @Test
+    void delete_whenAGuardRejects_throwsAndDeletesNothing() {
+        Movie movie = movieWithId(5L);
+        when(movieRepository.findById(5L)).thenReturn(Optional.of(movie));
+        doThrow(new IllegalStateException("blocked")).when(guard).assertCanDelete(5L);
+        MovieService serviceWithGuard = serviceWith(List.of(guard));
+
+        assertThatThrownBy(() -> serviceWithGuard.delete(5L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("blocked");
+
+        verify(movieRepository, never()).delete(any(Movie.class));
+    }
+
+    @Test
+    void delete_whenNoGuardRejects_askesEveryGuardThenDeletes() {
+        Movie movie = movieWithId(5L);
+        when(movieRepository.findById(5L)).thenReturn(Optional.of(movie));
+        MovieService serviceWithGuard = serviceWith(List.of(guard));
+
+        serviceWithGuard.delete(5L);
+
+        verify(guard).assertCanDelete(5L);
+        verify(movieRepository).delete(movie);
+    }
+
+    @Test
     void create_whenGenreIdUnknown_throwsAndSavesNothing() {
         Genre action = genreWithId(1L,"Action");
 
@@ -156,4 +190,46 @@ public class MovieServiceTest {
         assertThat(movie.getGenres()).isEmpty();
         assertThat(movie.getUpdatedAt()).isEqualTo(Instant.parse("2025-01-01T00:00:00Z"));
     }
+
+    @Test
+    void getMovieInfo_whenMissing_throwsNotFound() {
+        when(movieRepository.findById(6L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getMovieInfo(6L))
+                .isInstanceOf(MovieNotFoundException.class);
+    }
+
+    @Test
+    void getMovieInfo_mapsDurationAndEndedFlag() {
+        when(movieRepository.findById(1L))
+                .thenReturn(Optional.of(movieWith(1L, 120, MovieStatus.ENDED)));
+        when(movieRepository.findById(2L))
+                .thenReturn(Optional.of(movieWith(2L, 95, MovieStatus.NOW_SHOWING)));
+        when(movieRepository.findById(3L))
+                .thenReturn(Optional.of(movieWith(3L, 80, MovieStatus.COMING_SOON)));
+
+        MovieInfo ended = service.getMovieInfo(1L);
+        MovieInfo showing = service.getMovieInfo(2L);
+        MovieInfo comingSoon = service.getMovieInfo(3L);
+
+        assertThat(ended.id()).isEqualTo(1L);
+        assertThat(ended.durationMinutes()).isEqualTo(120);
+        assertThat(ended.ended()).isTrue();
+
+        assertThat(showing.durationMinutes()).isEqualTo(95);
+        assertThat(showing.ended()).isFalse();
+
+        assertThat(comingSoon.durationMinutes()).isEqualTo(80);
+        assertThat(comingSoon.ended()).isFalse();
+
+    }
+
+    private Movie movieWith(Long id, int durationMinutes, MovieStatus status) {
+        Movie movie = new Movie("Title", "desc", durationMinutes, AgeRating.T13, status,
+                Set.of(), Instant.parse("2025-01-01T00:00:00Z"));
+        ReflectionTestUtils.setField(movie, "id", id);
+        return movie;
+    }
+
+
 }
