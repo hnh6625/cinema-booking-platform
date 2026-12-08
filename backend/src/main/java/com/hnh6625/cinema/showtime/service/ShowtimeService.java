@@ -94,4 +94,10 @@ public class ShowtimeService {
         }
         showtime.reschedule(newStart, newEnd, newBlocketUntil);
     }
+
+    public void delete(Long id ) {
+        Showtime showtime = showtimeRepository.findById(id)
+                .orElseThrow(() -> new ShowtimeNotFoundException(id));
+        showtimeRepository.delete(showtime);
+    }
 }

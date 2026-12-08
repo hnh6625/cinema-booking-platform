@@ -267,4 +267,24 @@ public class ShowtimeServiceTest {
         verifyNoInteractions(movieLookup);
         verify(showtimeRepository, never()).existsOverlappingExcluding(any(), any(), any(), any());
     }
+
+    @Test
+    void delete_whenMissing_throwsNotFoundAndDeletesNothing() {
+        when(showtimeRepository.findById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.delete(5L))
+                .isInstanceOf(ShowtimeNotFoundException.class);
+
+        verify(showtimeRepository, never()).delete(any(Showtime.class));
+    }
+
+    @Test
+    void delete_whenExists_deletesIt() {
+        Showtime showtime = existingShowtime(START);
+        when(showtimeRepository.findById(5L)).thenReturn(Optional.of(showtime));
+
+        service.delete(5L);
+
+        verify(showtimeRepository).delete(showtime);
+    }
 }
