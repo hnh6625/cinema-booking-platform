@@ -40,4 +40,15 @@ public class Showtime {
         this.vipSurcharge = vipSurcharge;
         this.createdAt = createdAt;
     }
+
+    public void reschedule(Instant startTime, Instant endTime, Instant blockedUntil) {
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.blockedUntil = blockedUntil;
+    }
+
+    public void changePrices(long basePrice, long vipSurcharge) {
+        this.basePrice = basePrice;
+        this.vipSurcharge = vipSurcharge;
+    }
 }
