@@ -6,6 +6,7 @@ import com.hnh6625.cinema.common.exception.InvalidRequestException;
 import com.hnh6625.cinema.common.exception.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ProblemDetail;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -53,5 +54,19 @@ public class GlobalExceptionHandlerTest {
 
         assertThat(result.getStatus()).isEqualTo(404);
         assertThat(result.getDetail()).isEqualTo("message");
+    }
+
+    @Test
+    void handleOptimisticLock_returns409WithoutLeakingInternals() {
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        ObjectOptimisticLockingFailureException exception =
+                new ObjectOptimisticLockingFailureException(Object.class, 5L);
+
+        ProblemDetail result = handler.handleOptimisticLock(exception);
+
+        assertThat(result.getStatus()).isEqualTo(409);
+        assertThat(result.getDetail())
+                .isEqualTo("The record was changed by someone else. Reload it and try again.")
+                .doesNotContain("Object");
     }
 }
