@@ -1,9 +1,11 @@
 package com.hnh6625.cinema.movie.service;
 
+import com.hnh6625.cinema.movie.dto.MovieInfo;
 import com.hnh6625.cinema.movie.dto.MovieRequest;
 import com.hnh6625.cinema.movie.dto.MovieResponse;
 import com.hnh6625.cinema.movie.entity.Genre;
 import com.hnh6625.cinema.movie.entity.Movie;
+import com.hnh6625.cinema.movie.entity.MovieStatus;
 import com.hnh6625.cinema.movie.exception.MovieNotFoundException;
 import com.hnh6625.cinema.movie.exception.UnknownGenreException;
 import com.hnh6625.cinema.movie.repository.GenreRepository;
@@ -18,15 +20,17 @@ import java.util.Set;
 
 @Service
 @Transactional
-public class MovieService {
+public class MovieService implements MovieLookup {
     private final MovieRepository movieRepository;
     private final GenreRepository genreRepository;
     private final Clock clock;
+    private final List<MovieDeletionGuard> deletionGuards;
 
-    public MovieService(MovieRepository movieRepository, GenreRepository genreRepository, Clock clock) {
+    public MovieService(MovieRepository movieRepository, GenreRepository genreRepository, Clock clock, List<MovieDeletionGuard> deletionGuards) {
         this.movieRepository = movieRepository;
         this.genreRepository = genreRepository;
         this.clock = clock;
+        this.deletionGuards = deletionGuards;
     }
 
     public MovieResponse create(MovieRequest request) {
@@ -58,11 +62,14 @@ public class MovieService {
     }
 
     public void delete(Long id) {
-        movieRepository.delete(findMovie(id));
+        Movie movie = findMovie(id);
+        deletionGuards.forEach(guard -> guard.assertCanDelete(id));
+        movieRepository.delete(movie);
     }
 
     private Movie findMovie(Long id) {
         return movieRepository.findById(id).orElseThrow(() -> new MovieNotFoundException(id));
+
     }
 
     private Set<Genre> loadGenres(Set<Long> genreIds) {
@@ -71,5 +78,16 @@ public class MovieService {
             throw new UnknownGenreException();
         }
         return new HashSet<>(genres);
+    }
+
+    @Transactional(readOnly = true)
+    public MovieInfo getMovieInfo(Long movieId) {
+        Movie movie = findMovie(movieId);
+
+        return new MovieInfo(
+                movie.getId(),
+                movie.getDurationMinutes(),
+                movie.getStatus() == MovieStatus.ENDED
+        );
     }
 }

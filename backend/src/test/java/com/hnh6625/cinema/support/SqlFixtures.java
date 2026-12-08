@@ -1,0 +1,55 @@
+package com.hnh6625.cinema.support;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
+public class SqlFixtures {
+    private final JdbcTemplate jdbc;
+
+    public SqlFixtures(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Long insertMovie() {
+        return jdbc.queryForObject("""
+                insert into movies (title, description, duration_minutes, age_rating, status,
+                                    version, created_at, updated_at)
+                values ('Test movie', 'desc', 120, 'T13', 'NOW_SHOWING', 0, now(), now())
+                returning id
+                """, Long.class);
+    }
+
+    public Long insertRoom(String name) {
+        Long cinemaId = jdbc.queryForObject("""
+                insert into cinemas (name, address, version)
+                values ('CGV', 'Some address', 0)
+                returning id
+                """, Long.class);
+        return jdbc.queryForObject("""
+                insert into rooms (cinema_id, name, version)
+                values (?, ?, 0)
+                returning id
+                """, Long.class, cinemaId, name);
+    }
+
+    public Long insertSeat(Long roomId, String rowLabel, int number) {
+        return jdbc.queryForObject("""
+                insert into seats (room_id, row_label, seat_number, seat_type)
+                values (?, ?, ?, 'STANDARD')
+                returning id
+                """, Long.class, roomId, rowLabel, number);
+    }
+
+    public Long insertShowtime(Long movieId, Long roomId, int startHour) {
+        OffsetDateTime start = OffsetDateTime.of(2026, 12, 1, startHour, 0, 0, 0, ZoneOffset.UTC);
+        return jdbc.queryForObject("""
+                insert into showtimes (movie_id, room_id, start_time, end_time, blocked_until,
+                                       base_price, vip_surcharge, version, created_at)
+                values (?, ?, ?, ?, ?, 100000, 0, 0, now())
+                returning id
+                """, Long.class, movieId, roomId, start, start.plusHours(2),
+                start.plusHours(2).plusMinutes(15));
+    }
+}

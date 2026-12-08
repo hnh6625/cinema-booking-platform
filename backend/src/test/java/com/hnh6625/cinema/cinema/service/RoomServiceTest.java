@@ -15,6 +15,7 @@ import com.hnh6625.cinema.cinema.exception.RoomNotFoundException;
 import com.hnh6625.cinema.cinema.repository.CinemaRepository;
 import com.hnh6625.cinema.cinema.repository.RoomRepository;
 import com.hnh6625.cinema.cinema.repository.SeatRepository;
+import com.hnh6625.cinema.movie.service.RoomDeletionGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,14 +39,19 @@ public class RoomServiceTest {
     private SeatRepository seatRepository;
     @Mock
     private CinemaRepository cinemaRepository;
+    @Mock
+    private RoomDeletionGuard guard;
 
     private RoomService service;
 
     @BeforeEach
     void setUp() {
-        service = new RoomService(roomRepository, seatRepository, cinemaRepository);
+        service = new RoomService(roomRepository, seatRepository, cinemaRepository, List.of());
     }
 
+    private RoomService serviceWith(List<RoomDeletionGuard> guards) {
+        return new RoomService(roomRepository, seatRepository, cinemaRepository, guards);
+    }
     private Cinema cinemaWithId(Long id) {
         Cinema cinema = new Cinema("CGV", "Vo Van Van");
         ReflectionTestUtils.setField(cinema, "id", id);
@@ -191,5 +197,46 @@ public class RoomServiceTest {
         verifyNoInteractions(seatRepository);
     }
 
+    @Test
+    void delete_whenAGuardRejects_throwsAndDeletesNothing() {
+        Room room = roomWithId(5L, cinemaWithId(1L));
+        when(roomRepository.findById(5L)).thenReturn(Optional.of(room));
+        doThrow(new IllegalStateException("blocked")).when(guard).assertCanDelete(5L);
+        RoomService serviceWithGuard = serviceWith(List.of(guard));
 
+        assertThatThrownBy(() -> serviceWithGuard.delete(5L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("blocked");
+
+        verify(roomRepository, never()).delete(any(Room.class));
+    }
+
+    @Test
+    void delete_whenNoGuardRejects_asksTheGuardThenDeletes() {
+        Room room = roomWithId(5L, cinemaWithId(1L));
+        when(roomRepository.findById(5L)).thenReturn(Optional.of(room));
+        RoomService serviceWithGuard = serviceWith(List.of(guard));
+
+        serviceWithGuard.delete(5L);
+
+        verify(guard).assertCanDelete(5L);
+        verify(roomRepository).delete(room);
+    }
+
+    @Test
+    void requireRoomExists_whenMissing_throwsNotFound() {
+        when(roomRepository.existsById(5L)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.requireRoomExists(5L))
+                .isInstanceOf(RoomNotFoundException.class);
+    }
+
+    @Test
+    void requireRoomExists_whenExists_doesNotThrow() {
+        when(roomRepository.existsById(5L)).thenReturn(true);
+
+        assertThatCode(() -> service.requireRoomExists(5L)).doesNotThrowAnyException();
+
+        verify(roomRepository).existsById(5L);
+    }
 }

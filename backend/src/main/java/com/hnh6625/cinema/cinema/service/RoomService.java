@@ -14,6 +14,7 @@ import com.hnh6625.cinema.cinema.exception.RoomNotFoundException;
 import com.hnh6625.cinema.cinema.repository.CinemaRepository;
 import com.hnh6625.cinema.cinema.repository.RoomRepository;
 import com.hnh6625.cinema.cinema.repository.SeatRepository;
+import com.hnh6625.cinema.movie.service.RoomDeletionGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,15 +22,17 @@ import java.util.*;
 
 @Service
 @Transactional
-public class RoomService {
+public class RoomService implements RoomLookup{
     private final RoomRepository roomRepository;
     private final SeatRepository seatRepository;
     private final CinemaRepository cinemaRepository;
+    private final List<RoomDeletionGuard> deletionGuards;
 
-    public RoomService(RoomRepository roomRepository, SeatRepository seatRepository, CinemaRepository cinemaRepository) {
+    public RoomService(RoomRepository roomRepository, SeatRepository seatRepository, CinemaRepository cinemaRepository, List<RoomDeletionGuard> deletionGuards) {
         this.roomRepository = roomRepository;
         this.seatRepository = seatRepository;
         this.cinemaRepository = cinemaRepository;
+        this.deletionGuards = deletionGuards;
     }
 
     public RoomResponse create(Long cinemaId, RoomRequest request) {
@@ -59,7 +62,9 @@ public class RoomService {
     }
 
     public void delete(Long id) {
-        roomRepository.delete(findRoom(id));
+        Room room = findRoom(id);
+        deletionGuards.forEach(guard -> guard.assertCanDelete(id));
+        roomRepository.delete(room);
     }
 
     private Room findRoom(Long id) {
@@ -98,6 +103,15 @@ public class RoomService {
             }
         }
         return seats;
+
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireRoomExists(Long roomId) {
+        if (!roomRepository.existsById(roomId)) {
+            throw new RoomNotFoundException(roomId);
+        }
 
     }
 }
