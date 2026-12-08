@@ -16,4 +16,9 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
                               @Param("start") Instant start,
                               @Param("blockedUntil") Instant blockedUntil);
 
+    @Query("select count(s) > 0 from Showtime s where s.roomId = :roomId and s.id <> :excludeId and s.startTime < :blockedUntil and :start < s.blockedUntil")
+    boolean existsOverlappingExcluding(@Param("roomId") Long roomId,
+                                       @Param("start") Instant start,
+                                       @Param("blockedUntil") Instant blockedUntil,
+                                       @Param("excludeId") Long excludeId);
 }

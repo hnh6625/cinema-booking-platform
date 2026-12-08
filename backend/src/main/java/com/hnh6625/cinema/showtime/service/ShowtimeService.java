@@ -6,10 +6,9 @@ import com.hnh6625.cinema.movie.service.MovieLookup;
 import com.hnh6625.cinema.reservation.service.ShowtimeSeatInitializer;
 import com.hnh6625.cinema.showtime.dto.ShowtimeRequest;
 import com.hnh6625.cinema.showtime.dto.ShowtimeResponse;
+import com.hnh6625.cinema.showtime.dto.ShowtimeUpdateRequest;
 import com.hnh6625.cinema.showtime.entity.Showtime;
-import com.hnh6625.cinema.showtime.exception.MovieEndedException;
-import com.hnh6625.cinema.showtime.exception.ShowtimeInPastException;
-import com.hnh6625.cinema.showtime.exception.ShowtimeOverlapException;
+import com.hnh6625.cinema.showtime.exception.*;
 import com.hnh6625.cinema.showtime.repository.ShowtimeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,5 +67,37 @@ public class ShowtimeService {
 
         seatInitializer.initializeSeats(saved.getId(), saved.getRoomId());
         return ShowtimeResponse.from(saved);
+    }
+
+    public ShowtimeResponse update(Long id, ShowtimeUpdateRequest request) {
+        Showtime showtime = showtimeRepository.findById(id).orElseThrow(() -> new ShowtimeNotFoundException(id));
+        if(!request.version().equals(showtime.getVersion())) {
+            throw new ShowtimeVersionConflictException();
+        }
+        if(!request.startTime().equals(showtime.getStartTime())) {
+            reschedule(showtime,request.startTime());
+        }
+        showtime.changePrices(request.basePrice(),request.vipSurcharge());
+        showtimeRepository.flush();
+        return ShowtimeResponse.from(showtime);
+    }
+
+    public void reschedule(Showtime showtime, Instant newStart) {
+        if(newStart.isBefore(clock.instant())) {
+            throw new ShowtimeInPastException();
+        }
+        MovieInfo movie = movieLookup.getMovieInfo(showtime.getMovieId());
+        Instant newEnd = newStart.plus(Duration.ofMinutes(movie.durationMinutes()));
+        Instant newBlocketUntil = newEnd.plus(CLEANING_BUFFER);
+        if (showtimeRepository.existsOverlappingExcluding(showtime.getRoomId(),newStart,newBlocketUntil, showtime.getId())) {
+            throw new ShowtimeOverlapException();
+        }
+        showtime.reschedule(newStart, newEnd, newBlocketUntil);
+    }
+
+    public void delete(Long id ) {
+        Showtime showtime = showtimeRepository.findById(id)
+                .orElseThrow(() -> new ShowtimeNotFoundException(id));
+        showtimeRepository.delete(showtime);
     }
 }

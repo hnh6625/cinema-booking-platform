@@ -190,9 +190,11 @@ Rules: BR-08, BR-09, BR-10
 As an **Admin**, I want **safe edits and deletion of showtimes** so that **existing customers are not harmed**.
 
 Acceptance criteria
-- [ ] A showtime with any active or confirmed booking cannot be deleted, and its room and start time cannot change.
-- [ ] Two Admins editing the same showtime at once: the second save is rejected with a conflict error instead of silently overwriting.
-- [ ] Changing the base price does not change the price of existing bookings.
+- [ ] An admin can change the start time, base price and VIP surcharge of a showtime. The movie and the room cannot be changed (delete the showtime and create a new one instead).
+- [ ] When the start time changes, the end time and the blocked-until time are recalculated, and the same rules as creation apply: no overlap in the room (a showtime never conflicts with itself), no start in the past.
+- [ ] An admin can delete a showtime. Its seat states are deleted with it.
+- [ ] Two Admins editing the same showtime at once: the second save is rejected with a conflict error (`409`) instead of silently overwriting.
+- [ ] An unknown showtime returns `404`. Only admins can edit or delete (`401` without a token, `403` for a regular user).
 
 Rules: BR-12, BR-13, BR-22
 
@@ -394,11 +396,11 @@ Acceptance criteria
 | BR-07 | Genre names are unique, ignoring letter case. |
 | BR-08 | A movie status is `COMING_SOON`, `NOW_SHOWING` or `ENDED`. Showtimes can be scheduled only for movies that are not `ENDED`. |
 | BR-09 | Two showtimes in the same room cannot overlap. A 15-minute cleaning buffer is required after each showtime. |
-| BR-10 | A showtime cannot be created with a start time in the past. |
+| BR-10 | A showtime cannot be created or rescheduled to a start time in the past. |
 | BR-11 | A seat is unique by row and number within its room. Seat types are `STANDARD` and `VIP`. |
 | BR-12 | A showtime with an active (`PENDING`) or `CONFIRMED` booking cannot be deleted, and its room and start time cannot change. |
-| BR-13 | Concurrent edits of the same record are detected with a version check; the later save fails with a conflict error. |
-
+| BR-13 | Concurrent edits of the same record are detected with a version check: the client sends the version it read, and if the record has changed since, the save fails with a conflict error (`409`). |
+| BR-32 | The movie and the room of a showtime cannot be changed after it is created. To change them, delete the showtime and create a new one. |
 ### Seat holding
 
 | ID | Rule |
