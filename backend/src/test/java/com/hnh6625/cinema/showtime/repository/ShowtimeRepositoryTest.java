@@ -163,4 +163,40 @@ public class ShowtimeRepositoryTest extends AbstractIntegrationTest {
 
         assertThat(showtimeRepository.existsOverlapping(otherRoomId, at(19,0), at(21,15))).isFalse();
     }
+
+    @Test
+    void existsOverlappingExcluding_isFalseForTheShowtimeItself() {
+        Long roomId = insertRoom("Room 1");
+        Long id = showtimeRepository
+                .save(showtime(insertMovie(), roomId, at(18, 0), at(20, 0), at(20, 15)))
+                .getId();
+        entityManager.flush();
+
+        assertThat(showtimeRepository.existsOverlappingExcluding(roomId, at(18, 0), at(20, 15), id))
+                .isFalse();
+    }
+
+    @Test
+    void existsOverlappingExcluding_isTrueForAnotherShowtimeInTheSameRoom() {
+        Long movieId = insertMovie();
+        Long roomId = insertRoom("Room 1");
+        Long firstId = showtimeRepository
+                .save(showtime(movieId, roomId, at(18, 0), at(20, 0), at(20, 15)))
+                .getId();
+        showtimeRepository.save(showtime(movieId, roomId, at(21, 0), at(23, 0), at(23, 15)));
+        entityManager.flush();
+
+        assertThat(showtimeRepository.existsOverlappingExcluding(roomId, at(22, 0), at(23, 15), firstId))
+                .isTrue();
+    }
+
+    @Test
+    void existsOverlappingExcluding_isFalseInDifferentRoom() {
+        roomWithShowtime();
+        Long otherRoomId = insertRoom("Room 2");
+        entityManager.flush();
+
+        assertThat(showtimeRepository.existsOverlappingExcluding(otherRoomId, at(19, 0), at(21, 15), 999_999L))
+                .isFalse();
+    }
 }
