@@ -12,7 +12,8 @@ public record ShowtimeResponse(
         Instant endTime,
         Instant blockedUntil,
         long basePrice,
-        long vipSurcharge
+        long vipSurcharge,
+        Long version
 ) {
     public static ShowtimeResponse from(Showtime showtime) {
         return new ShowtimeResponse(
@@ -23,7 +24,8 @@ public record ShowtimeResponse(
                 showtime.getEndTime(),
                 showtime.getBlockedUntil(),
                 showtime.getBasePrice(),
-                showtime.getVipSurcharge()
+                showtime.getVipSurcharge(),
+                showtime.getVersion()
         );
     }
 }

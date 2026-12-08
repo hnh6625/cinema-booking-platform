@@ -5,7 +5,9 @@ import com.hnh6625.cinema.auth.entity.Role;
 import com.hnh6625.cinema.auth.entity.User;
 import com.hnh6625.cinema.auth.repository.UserRepository;
 import com.hnh6625.cinema.auth.service.TokenService;
+import com.hnh6625.cinema.reservation.service.ShowtimeSeatInitializer;
 import com.hnh6625.cinema.support.SqlFixtures;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +39,8 @@ public class ShowtimeControllerIntegrationTest extends AbstractIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TokenService tokenService;
+    @Autowired private EntityManager entityManager;
+    @Autowired private ShowtimeSeatInitializer seatInitializer;
 
     private SqlFixtures sqlFixtures;
 
@@ -44,8 +48,6 @@ public class ShowtimeControllerIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         sqlFixtures = new SqlFixtures(jdbcTemplate);
     }
-
-    // ---------- helpers ----------
 
     private String tokenFor(Role role) {
         User user = userRepository.save(new User("u@x.com", "+84901111111",
@@ -75,19 +77,33 @@ public class ShowtimeControllerIntegrationTest extends AbstractIntegrationTest {
         return mockMvc.perform(request);
     }
 
-    /** Inserts a showtime for a movie of MOVIE_MINUTES, with the same end and blocked_until rules as the service. */
-    private void insertShowtimeAt(Long movieId, Long roomId, Instant start) {
+    private Long insertShowtimeAt(Long movieId, Long roomId, Instant start) {
         Instant end = start.plus(MOVIE_MINUTES, ChronoUnit.MINUTES);
         Instant blockedUntil = end.plus(CLEANING_MINUTES, ChronoUnit.MINUTES);
-        jdbcTemplate.update("""
-                insert into showtimes (movie_id, room_id, start_time, end_time, blocked_until,
-                                       base_price, vip_surcharge, version, created_at)
-                values (?, ?, ?, ?, ?, 90000, 20000, 0, now())
-                """, movieId, roomId,
+        return jdbcTemplate.queryForObject("""
+            insert into showtimes (movie_id, room_id, start_time, end_time, blocked_until,
+                                   base_price, vip_surcharge, version, created_at)
+            values (?, ?, ?, ?, ?, 90000, 20000, 0, now())
+            returning id
+            """, Long.class, movieId, roomId,
                 java.sql.Timestamp.from(start), java.sql.Timestamp.from(end), java.sql.Timestamp.from(blockedUntil));
     }
 
-    // ---------- create: success ----------
+    private String updateJson(Instant start, long basePrice, long vipSurcharge, long version) {
+        return """
+            {"startTime":"%s","basePrice":%d,"vipSurcharge":%d,"version":%d}
+            """.formatted(start, basePrice, vipSurcharge, version);
+    }
+
+    private ResultActions updateShowtime(String token, Long id, String body) throws Exception {
+        MockHttpServletRequestBuilder request = put("/api/v1/showtimes/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        return mockMvc.perform(request);
+    }
 
     @Test
     void createShowtime_asAdmin_returns201AndCreatesOneAvailableSeatStatePerSeat() throws Exception {
@@ -143,8 +159,6 @@ public class ShowtimeControllerIntegrationTest extends AbstractIntegrationTest {
         createShowtime(token, showtimeJson(1L, 1L, START))
                 .andExpect(status().isForbidden());
     }
-
-    // ---------- create: validation and rules ----------
 
     @Test
     void createShowtime_withMissingMovieId_returns400() throws Exception {
@@ -209,8 +223,6 @@ public class ShowtimeControllerIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isConflict());
     }
 
-    // ---------- deleting things that have showtimes ----------
-
     @Test
     void deleteMovie_whenItHasShowtimes_returns409AndMovieRemains() throws Exception {
         Long movieId = movieOf120Minutes();
@@ -241,5 +253,180 @@ public class ShowtimeControllerIntegrationTest extends AbstractIntegrationTest {
         Integer remaining = jdbcTemplate.queryForObject(
                 "select count(*) from rooms where id = ?", Integer.class, roomId);
         assertThat(remaining).isEqualTo(1);
+    }
+
+    @Test
+    void updateShowtime_asAdmin_changesPricesAndReturnsIncrementedVersion() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        String token = tokenFor(Role.ADMIN);
+
+        updateShowtime(token, id, updateJson(START, 80000, 15000, 0))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.basePrice").value(80000))
+                .andExpect(jsonPath("$.vipSurcharge").value(15000))
+                .andExpect(jsonPath("$.version").value(1));
+
+        Long dbPrice = jdbcTemplate.queryForObject(
+                "select base_price from showtimes where id = ?", Long.class, id);
+        assertThat(dbPrice).isEqualTo(80000L);
+    }
+
+    @Test
+    void updateShowtime_withNewStart_recalculatesEndAndBlockedUntil() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        Instant newStart = START.plus(5, ChronoUnit.HOURS);
+        String token = tokenFor(Role.ADMIN);
+
+        updateShowtime(token, id, updateJson(newStart, 90000, 20000, 0))
+                .andExpect(status().isOk());
+
+        Boolean consistent = jdbcTemplate.queryForObject("""
+            select start_time = ?
+               and end_time - start_time = interval '120 minutes'
+               and blocked_until - end_time = interval '15 minutes'
+            from showtimes where id = ?
+            """, Boolean.class, java.sql.Timestamp.from(newStart), id);
+        assertThat(consistent).isTrue();
+    }
+
+    @Test
+    void updateShowtime_shiftedInsideItsOwnOldTime_returns200() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        Instant shifted = START.plus(30, ChronoUnit.MINUTES);
+        String token = tokenFor(Role.ADMIN);
+
+        updateShowtime(token, id, updateJson(shifted, 90000, 20000, 0))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void updateShowtime_overlappingAnotherShowtime_returns409AndChangesNothing() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        Instant other = START.plus(5, ChronoUnit.HOURS);
+        insertShowtimeAt(movieId, roomId, other);
+        String token = tokenFor(Role.ADMIN);
+
+        updateShowtime(token, id, updateJson(other, 80000, 15000, 0))
+                .andExpect(status().isConflict());
+
+        Long dbPrice = jdbcTemplate.queryForObject(
+                "select base_price from showtimes where id = ?", Long.class, id);
+        assertThat(dbPrice).isEqualTo(90000L);
+    }
+
+    @Test
+    void updateShowtime_withStaleVersion_returns409AndChangesNothing() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        String token = tokenFor(Role.ADMIN);
+
+        updateShowtime(token, id, updateJson(START, 80000, 15000, 5))
+                .andExpect(status().isConflict());
+
+        Long dbPrice = jdbcTemplate.queryForObject(
+                "select base_price from showtimes where id = ?", Long.class, id);
+        assertThat(dbPrice).isEqualTo(90000L);
+    }
+
+    @Test
+    void updateShowtime_toTheDayBefore_returns400() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        String token = tokenFor(Role.ADMIN);
+
+        updateShowtime(token, id, updateJson(Instant.now().minus(1, ChronoUnit.DAYS), 90000, 20000, 0))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateShowtime_withMissingVersion_returns400() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        String token = tokenFor(Role.ADMIN);
+        String body = """
+            {"startTime":"%s","basePrice":90000,"vipSurcharge":20000}
+            """.formatted(START);
+
+        updateShowtime(token, id, body).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateShowtime_unknownId_returns404() throws Exception {
+        String token = tokenFor(Role.ADMIN);
+
+        updateShowtime(token, 999_999L, updateJson(START, 90000, 20000, 0))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateShowtime_withoutToken_returns401() throws Exception {
+        updateShowtime(null, 1L, updateJson(START, 90000, 20000, 0))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void updateShowtime_asUser_returns403() throws Exception {
+        String token = tokenFor(Role.USER);
+
+        updateShowtime(token, 1L, updateJson(START, 90000, 20000, 0))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deleteShowtime_asAdmin_returns204AndItsSeatStatesAreGone() throws Exception {
+        Long movieId = movieOf120Minutes();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        sqlFixtures.insertSeat(roomId, "A", 1);
+        sqlFixtures.insertSeat(roomId, "A", 2);
+        Long id = insertShowtimeAt(movieId, roomId, START);
+        seatInitializer.initializeSeats(id, roomId);
+        String token = tokenFor(Role.ADMIN);
+
+        mockMvc.perform(delete("/api/v1/showtimes/" + id)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        entityManager.flush();
+        Integer showtimes = jdbcTemplate.queryForObject(
+                "select count(*) from showtimes where id = ?", Integer.class, id);
+        Integer seatStates = jdbcTemplate.queryForObject(
+                "select count(*) from showtime_seats where showtime_id = ?", Integer.class, id);
+        assertThat(showtimes).isZero();
+        assertThat(seatStates).isZero();
+    }
+
+    @Test
+    void deleteShowtime_unknownId_returns404() throws Exception {
+        String token = tokenFor(Role.ADMIN);
+
+        mockMvc.perform(delete("/api/v1/showtimes/999999")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteShowtime_withoutToken_returns401() throws Exception {
+        mockMvc.perform(delete("/api/v1/showtimes/1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deleteShowtime_asUser_returns403() throws Exception {
+        String token = tokenFor(Role.USER);
+
+        mockMvc.perform(delete("/api/v1/showtimes/1")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
     }
 }
