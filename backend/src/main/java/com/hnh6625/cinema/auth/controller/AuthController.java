@@ -1,9 +1,6 @@
 package com.hnh6625.cinema.auth.controller;
 
-import com.hnh6625.cinema.auth.dto.LoginRequest;
-import com.hnh6625.cinema.auth.dto.LoginResponse;
-import com.hnh6625.cinema.auth.dto.RegisterRequest;
-import com.hnh6625.cinema.auth.dto.RegisterResponse;
+import com.hnh6625.cinema.auth.dto.*;
 import com.hnh6625.cinema.auth.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -31,5 +28,10 @@ public class AuthController {
                                @RequestBody
                                LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/refresh")
+    public LoginResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return authService.refresh(request);
     }
 }
