@@ -93,19 +93,6 @@ Acceptance criteria
 
 Rules: BR-04
 
-#### US-25: Stay logged in with a refresh token
-**Actor:** User | **Priority:** Should | **Sprint:** 2
-
-As a **User**, I want to **get a new access token without logging in again** so that **my session continues while I am active**.
-
-Acceptance criteria
-- [ ] A valid refresh token returns a new access token and a new refresh token.
-- [ ] The refresh token that was just used can no longer be used.
-- [ ] Presenting a refresh token that was already used revokes every refresh token of that User, forcing a new login.
-- [ ] An expired, revoked or unknown refresh token is rejected with `401`.
-
-Rules: BR-03, BR-32, BR-33, BR-34
-
 #### US-26: Log out
 **Actor:** User | **Priority:** Should | **Sprint:** 2
 
