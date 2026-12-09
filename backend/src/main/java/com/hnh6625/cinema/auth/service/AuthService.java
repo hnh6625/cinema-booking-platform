@@ -1,16 +1,13 @@
 package com.hnh6625.cinema.auth.service;
 
 import com.hnh6625.cinema.auth.PhoneNumberNormalizer;
-import com.hnh6625.cinema.auth.dto.LoginRequest;
-import com.hnh6625.cinema.auth.dto.LoginResponse;
-import com.hnh6625.cinema.auth.dto.RegisterRequest;
-import com.hnh6625.cinema.auth.dto.RegisterResponse;
+import com.hnh6625.cinema.auth.TokenHasher;
+import com.hnh6625.cinema.auth.dto.*;
+import com.hnh6625.cinema.auth.entity.RefreshToken;
 import com.hnh6625.cinema.auth.entity.Role;
 import com.hnh6625.cinema.auth.entity.User;
-import com.hnh6625.cinema.auth.exception.EmailAlreadyUsedException;
-import com.hnh6625.cinema.auth.exception.InvalidCredentialsException;
-import com.hnh6625.cinema.auth.exception.InvalidPhoneNumberException;
-import com.hnh6625.cinema.auth.exception.PhoneAlreadyUsedException;
+import com.hnh6625.cinema.auth.exception.*;
+import com.hnh6625.cinema.auth.repository.RefreshTokenRepository;
 import com.hnh6625.cinema.auth.repository.UserRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 
 @Service
@@ -30,12 +28,14 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final TokenService tokenService;
+    private final RefreshTokenRepository refreshTokenRepository;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock, TokenService tokenService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, Clock clock, TokenService tokenService, RefreshTokenRepository refreshTokenRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.tokenService = tokenService;
+        this.refreshTokenRepository = refreshTokenRepository;
     }
 
     @Transactional
@@ -100,5 +100,22 @@ public class AuthService {
         } catch (InvalidPhoneNumberException e) {
             return Optional.empty();
         }
+    }
+
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public LoginResponse refresh(RefreshRequest request) {
+        String tokenHash = TokenHasher.sha256Hex(request.refreshToken());
+        Instant now = clock.instant();
+
+        if (refreshTokenRepository.markUsed(tokenHash, now) == 1) {
+            RefreshToken token = refreshTokenRepository.findByTokenHash(tokenHash).orElseThrow();
+            return tokenService.issueTokens(token.getUser());
+        }
+
+        refreshTokenRepository.findByTokenHash(tokenHash)
+                .filter(token -> token.getUsedAt() != null)
+                .ifPresent(token -> refreshTokenRepository.revokeAllOfUser(token.getUser().getId(), now));
+
+        throw new InvalidRefreshTokenException();
     }
 }

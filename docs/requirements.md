@@ -93,19 +93,6 @@ Acceptance criteria
 
 Rules: BR-04
 
-#### US-25: Stay logged in with a refresh token
-**Actor:** User | **Priority:** Should | **Sprint:** 2
-
-As a **User**, I want to **get a new access token without logging in again** so that **my session continues while I am active**.
-
-Acceptance criteria
-- [ ] A valid refresh token returns a new access token and a new refresh token.
-- [ ] The refresh token that was just used can no longer be used.
-- [ ] Presenting a refresh token that was already used revokes every refresh token of that User, forcing a new login.
-- [ ] An expired, revoked or unknown refresh token is rejected with `401`.
-
-Rules: BR-03, BR-32, BR-33, BR-34
-
 #### US-26: Log out
 **Actor:** User | **Priority:** Should | **Sprint:** 2
 
@@ -190,13 +177,14 @@ Rules: BR-08, BR-09, BR-10
 As an **Admin**, I want **safe edits and deletion of showtimes** so that **existing customers are not harmed**.
 
 Acceptance criteria
-- [ ] An admin can change the start time, base price and VIP surcharge of a showtime. The movie and the room cannot be changed (delete the showtime and create a new one instead).
-- [ ] When the start time changes, the end time and the blocked-until time are recalculated, and the same rules as creation apply: no overlap in the room (a showtime never conflicts with itself), no start in the past.
-- [ ] An admin can delete a showtime. Its seat states are deleted with it.
-- [ ] Two Admins editing the same showtime at once: the second save is rejected with a conflict error (`409`) instead of silently overwriting.
-- [ ] An unknown showtime returns `404`. Only admins can edit or delete (`401` without a token, `403` for a regular user).
+Acceptance criteria
+- [ ] A valid refresh token returns a new access token and a new refresh token.
+- [ ] The refresh token that was just used can no longer be used.
+- [ ] Presenting a refresh token that was already used revokes every refresh token of that User, forcing a new login.
+- [ ] An expired, revoked or unknown refresh token is rejected with `401`.
+- [ ] If two requests present the same refresh token at the same time, only one succeeds; the other is rejected.
 
-Rules: BR-12, BR-13, BR-22
+Rules: BR-12, BR-13, BR-22, BR-37
 
 ### Public browsing (Sprint 3)
 
@@ -382,7 +370,7 @@ Acceptance criteria
 | BR-03 | An access token is valid for 15 minutes. |
 | BR-04 | A registered account always has the role `USER`. Admin accounts are created only by seed data or configuration, never through public registration. |
 | BR-32 | A refresh token is valid for 7 days. |
-| BR-33 | A refresh token can be used once. Using it issues a new access token and a new refresh token and invalidates the old one (rotation). If an already used refresh token is presented again, all refresh tokens of that User are revoked. |
+| BR-33 | A refresh token can be used once. Using it issues a new access token and a new refresh token and invalidates the old one (rotation). If an already used refresh token is presented again, all refresh tokens of that User are revoked. If two requests present the same refresh token at the same time, only one succeeds. |
 | BR-34 | Refresh tokens are stored only as hashes. Logging out revokes the presented refresh token. |
 | BR-35 | A phone number identifies one account and is unique. It is stored in international format (E.164, for example `+84901234567`); numbers typed in local format (`0901234567`) are converted. The MVP accepts Vietnamese mobile numbers only. The number is not verified by SMS. |
 | BR-36 | A User logs in with an email or a phone number plus the password. The identifier is treated as an email when it contains `@`, otherwise as a phone number. Failed logins never reveal which part was wrong. |
@@ -400,7 +388,7 @@ Acceptance criteria
 | BR-11 | A seat is unique by row and number within its room. Seat types are `STANDARD` and `VIP`. |
 | BR-12 | A showtime with an active (`PENDING`) or `CONFIRMED` booking cannot be deleted, and its room and start time cannot change. |
 | BR-13 | Concurrent edits of the same record are detected with a version check: the client sends the version it read, and if the record has changed since, the save fails with a conflict error (`409`). |
-| BR-32 | The movie and the room of a showtime cannot be changed after it is created. To change them, delete the showtime and create a new one. |
+| BR-37 | The movie and the room of a showtime cannot be changed after it is created. To change them, delete the showtime and create a new one. |
 ### Seat holding
 
 | ID | Rule |

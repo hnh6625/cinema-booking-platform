@@ -1,15 +1,12 @@
 package com.hnh6625.cinema.auth.service;
 
-import com.hnh6625.cinema.auth.dto.LoginRequest;
-import com.hnh6625.cinema.auth.dto.LoginResponse;
-import com.hnh6625.cinema.auth.dto.RegisterRequest;
-import com.hnh6625.cinema.auth.dto.RegisterResponse;
+import com.hnh6625.cinema.auth.TokenHasher;
+import com.hnh6625.cinema.auth.dto.*;
+import com.hnh6625.cinema.auth.entity.RefreshToken;
 import com.hnh6625.cinema.auth.entity.Role;
 import com.hnh6625.cinema.auth.entity.User;
-import com.hnh6625.cinema.auth.exception.EmailAlreadyUsedException;
-import com.hnh6625.cinema.auth.exception.InvalidCredentialsException;
-import com.hnh6625.cinema.auth.exception.InvalidPhoneNumberException;
-import com.hnh6625.cinema.auth.exception.PhoneAlreadyUsedException;
+import com.hnh6625.cinema.auth.exception.*;
+import com.hnh6625.cinema.auth.repository.RefreshTokenRepository;
 import com.hnh6625.cinema.auth.repository.UserRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.sql.SQLException;
 import java.time.Clock;
@@ -45,13 +43,16 @@ public class AuthServiceTest {
     @Mock
     private TokenService tokenService;
 
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-22T05:00:00Z"), ZoneOffset.UTC);
 
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository,passwordEncoder,clock, tokenService);
+        authService = new AuthService(userRepository,passwordEncoder,clock, tokenService, refreshTokenRepository);
     }
 
     private User existingUser() {
@@ -60,6 +61,18 @@ public class AuthServiceTest {
 
     private LoginResponse tokens() {
         return new LoginResponse("access", "refresh", "Bearer", 900L);
+    }
+
+    private User userWithId(Long id) {
+        User user = existingUser();
+        ReflectionTestUtils.setField(user, "id", id);
+        return user;
+    }
+
+    private RefreshToken tokenOf(User user, Instant usedAt) {
+        RefreshToken token = new RefreshToken(user, "hash", clock.instant().plusSeconds(3600), clock.instant());
+        ReflectionTestUtils.setField(token, "usedAt", usedAt);
+        return token;
     }
 
     @Test
@@ -250,6 +263,61 @@ public class AuthServiceTest {
                 "0901234567",
                 "password123"
         );
+    }
+
+    @Test
+    void refresh_withValidToken_returnsNewTokensForItsUser() {
+        User user = userWithId(7L);
+        String hash = TokenHasher.sha256Hex("raw-token");
+        when(refreshTokenRepository.markUsed(hash, clock.instant())).thenReturn(1);
+        when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(tokenOf(user, clock.instant())));
+        when(tokenService.issueTokens(user)).thenReturn(tokens());
+
+        LoginResponse response = authService.refresh(new RefreshRequest("raw-token"));
+
+        assertThat(response).isEqualTo(tokens());
+        verify(refreshTokenRepository, never()).revokeAllOfUser(any(), any());
+    }
+
+    @Test
+    void refresh_withUnknownToken_throwsAndRevokesNothing() {
+        String hash = TokenHasher.sha256Hex("raw-token");
+        when(refreshTokenRepository.markUsed(hash, clock.instant())).thenReturn(0);
+        when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("raw-token")))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        verify(refreshTokenRepository, never()).revokeAllOfUser(any(), any());
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
+    void refresh_withAlreadyUsedToken_revokesEveryTokenOfItsUserAndThrows() {
+        User user = userWithId(7L);
+        String hash = TokenHasher.sha256Hex("raw-token");
+        when(refreshTokenRepository.markUsed(hash, clock.instant())).thenReturn(0);
+        when(refreshTokenRepository.findByTokenHash(hash))
+                .thenReturn(Optional.of(tokenOf(user, clock.instant().minusSeconds(60))));
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("raw-token")))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        verify(refreshTokenRepository).revokeAllOfUser(7L, clock.instant());
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
+    void refresh_withUnusedButInvalidToken_throwsWithoutRevokingEverything() {
+        User user = userWithId(7L);
+        String hash = TokenHasher.sha256Hex("raw-token");
+        when(refreshTokenRepository.markUsed(hash, clock.instant())).thenReturn(0);
+        when(refreshTokenRepository.findByTokenHash(hash)).thenReturn(Optional.of(tokenOf(user, null)));
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("raw-token")))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        verify(refreshTokenRepository, never()).revokeAllOfUser(any(), any());
     }
 
 
