@@ -29,7 +29,7 @@ public class GenreController {
     }
 
     @GetMapping
-    public List<GenreResponse> findALl() {
+    public List<GenreResponse> findAll() {
         return service.findAll();
     }
 

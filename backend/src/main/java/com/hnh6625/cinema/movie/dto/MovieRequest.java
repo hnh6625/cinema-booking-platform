@@ -21,6 +21,6 @@ public record MovieRequest(
         MovieStatus status,
         @NotEmpty
         @Size(max = 5)
-        Set<Long> genreIds
+        Set<@NotNull @Positive Long> genreIds
 ) {
 }
