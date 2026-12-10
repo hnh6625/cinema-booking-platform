@@ -101,6 +101,9 @@ As a **User**, I want to **log out** so that **my session cannot be continued by
 Acceptance criteria
 - [ ] Logging out revokes the presented refresh token; it can no longer be used to get new tokens.
 - [ ] Logging out twice with the same token does not fail.
+- [ ] Logging out with an unknown token does not fail and does not reveal whether the token existed.
+- [ ] Only the presented token is revoked; other sessions of the same User stay logged in.
+- [ ] A blank token is rejected with `400`.
 
 Rules: BR-34
 

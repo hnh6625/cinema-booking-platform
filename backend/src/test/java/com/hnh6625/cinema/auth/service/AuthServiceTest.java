@@ -25,8 +25,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.*;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -320,6 +319,22 @@ public class AuthServiceTest {
         verify(refreshTokenRepository, never()).revokeAllOfUser(any(), any());
     }
 
+    @Test
+    void logout_revokesTheHashOfThePresentedToken() {
+        String hash = TokenHasher.sha256Hex("raw-token");
 
+        authService.logout(new LogoutRequest("raw-token"));
+
+        verify(refreshTokenRepository).revoke(hash, clock.instant());
+    }
+
+    @Test
+    void logout_whenNothingWasRevoked_doesNotThrow() {
+        String hash = TokenHasher.sha256Hex("raw-token");
+        when(refreshTokenRepository.revoke(hash, clock.instant())).thenReturn(0);
+
+        assertThatCode(() -> authService.logout(new LogoutRequest("raw-token")))
+                .doesNotThrowAnyException();
+    }
 
 }

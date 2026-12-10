@@ -118,4 +118,9 @@ public class AuthService {
 
         throw new InvalidRefreshTokenException();
     }
+
+    @Transactional
+    public void logout(LogoutRequest request) {
+        refreshTokenRepository.revoke(TokenHasher.sha256Hex(request.refreshToken()), clock.instant());
+    }
 }
