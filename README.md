@@ -51,7 +51,7 @@ A **modular monolith**: one deployable application split into modules (`auth`, `
 | [Architecture](docs/architecture.md) | Modules, layers and sequence diagrams of the core flows |
 | [Architecture decisions](docs/adr/) | Why each major technical choice was made |
 
-Interactive API documentation (Swagger UI) will be available at `/swagger-ui` once the application runs.
+Interactive API documentation (Swagger UI) is available at `/swagger-ui/index.html` once the application runs. The raw OpenAPI document is at `/v3/api-docs`. To try protected endpoints, log in through `POST /api/v1/auth/login`, then click **Authorize** and paste the access token.
 
 ## Roadmap
 
