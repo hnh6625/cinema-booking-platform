@@ -6,6 +6,7 @@ import com.hnh6625.cinema.auth.entity.User;
 import com.hnh6625.cinema.auth.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,8 @@ public class AdminSeederTest extends AbstractIntegrationTest {
     private PasswordEncoder passwordEncoder;
     @Autowired
     private Clock clock;
+    @Autowired
+    private ApplicationContext applicationContext;
 
     private AdminSeeder seederWith(AdminProperties properties) {
         return new AdminSeeder(userRepository, passwordEncoder, clock, properties);
@@ -55,5 +58,10 @@ public class AdminSeederTest extends AbstractIntegrationTest {
         seederWith(properties).seed();
 
         assertThat(userRepository.count()).isEqualTo(before);
+    }
+
+    @Test
+    void adminSeeder_isRegisteredAsABean_soItRunsOnStartup() {
+        assertThat(applicationContext.getBeansOfType(AdminSeeder.class)).hasSize(1);
     }
 }

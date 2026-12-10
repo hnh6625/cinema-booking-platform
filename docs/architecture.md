@@ -237,7 +237,7 @@ sequenceDiagram
 | Concern | Approach |
 |---|---|
 | **Security** | A stateless filter validates the JWT access token and sets the User and role. Each endpoint declares its access rule explicitly (NFR-07). Secrets come from environment variables. |
-| **Errors** | One `@RestControllerAdvice` maps exceptions to a single JSON shape: timestamp, status, machine-readable code, message, path, correlation id. Stack traces are never returned. |
+| **Errors** | One `@RestControllerAdvice` maps exceptions to RFC 9457 `ProblemDetail` responses (`status`, `title`, `detail`). The `detail` is a fixed or business message and never contains stack traces, SQL, or constraint names. Unique-key violations map to `409`; other unexpected errors fall through to Spring Boot's default `500`. |
 | **Time** | All logic reads time from an injected `Clock` in UTC, so hold expiry is testable by moving a fake clock. |
 | **Idempotency** | `IdempotencyService` in `common`, used by hold and pay. Details are designed at the start of Sprint 5. |
 | **Logging** | Each request gets a correlation id included in every log line. Booking and payment state changes are logged. Passwords and tokens are never logged. |
