@@ -14,22 +14,30 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-        update RefreshToken t
-           set t.usedAt = :now
-         where t.tokenHash = :tokenHash
-           and t.usedAt is null
-           and t.revokedAt is null
-           and t.expiresAt > :now
-        """)
+            update RefreshToken t
+               set t.usedAt = :now
+             where t.tokenHash = :tokenHash
+               and t.usedAt is null
+               and t.revokedAt is null
+               and t.expiresAt > :now
+            """)
     int markUsed(@Param("tokenHash") String tokenHash, @Param("now") Instant now);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-        update RefreshToken t 
-           set t.revokedAt = :now
-        where t.user.id = :userId
-           and t.revokedAt is null
-        """)
+            update RefreshToken t 
+               set t.revokedAt = :now
+            where t.user.id = :userId
+               and t.revokedAt is null
+            """)
     int revokeAllOfUser(@Param("userId") Long userId, @Param("now") Instant now);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update RefreshToken t
+                set t.revokedAt = :now
+            where t.tokenHash = :tokenHash
+                and t.revokedAt is null
+            """)
+    int revoke(@Param("tokenHash") String tokenHas, @Param("now") Instant now);
 }

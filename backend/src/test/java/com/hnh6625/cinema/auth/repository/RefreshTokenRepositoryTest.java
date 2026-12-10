@@ -189,4 +189,44 @@ class RefreshTokenRepositoryTest extends AbstractIntegrationTest {
         assertThat(reload(alreadyRevoked).getRevokedAt()).isEqualTo(earlier);
         assertThat(reload(otherUsersToken).getRevokedAt()).isNull();
     }
+
+    @Test
+    void revoke_whenActive_returns1AndSetsRevokedAt() {
+        User user = saveUser("a@x.com", "+84901234567");
+        Long id = saveToken(user, "a".repeat(64), NOW.plus(Duration.ofDays(7))).getId();
+
+        int updated = refreshTokenRepository.revoke("a".repeat(64), NOW);
+
+        assertThat(updated).isEqualTo(1);
+        assertThat(reload(id).getRevokedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void revoke_whenAlreadyRevoked_returns0AndKeepsTheOriginalTime() {
+        User user = saveUser("a@x.com", "+84901234567");
+        Long id = saveToken(user, "a".repeat(64), NOW.plus(Duration.ofDays(7))).getId();
+        Instant earlier = NOW.minusSeconds(3600);
+        jdbcTemplate.update("update refresh_tokens set revoked_at = ? where id = ?",
+                java.sql.Timestamp.from(earlier), id);
+
+        int updated = refreshTokenRepository.revoke("a".repeat(64), NOW);
+
+        assertThat(updated).isZero();
+        assertThat(reload(id).getRevokedAt()).isEqualTo(earlier);
+    }
+
+    @Test
+    void revoke_whenTokenIsUnknown_returns0() {
+        assertThat(refreshTokenRepository.revoke("z".repeat(64), NOW)).isZero();
+    }
+
+    @Test
+    void revoke_whenTokenWasAlreadyUsed_stillRevokesIt() {
+        User user = saveUser("a@x.com", "+84901234567");
+        Long id = saveToken(user, "a".repeat(64), NOW.plus(Duration.ofDays(7))).getId();
+        jdbcTemplate.update("update refresh_tokens set used_at = ? where id = ?",
+                java.sql.Timestamp.from(NOW.minusSeconds(60)), id);
+
+        assertThat(refreshTokenRepository.revoke("a".repeat(64), NOW)).isEqualTo(1);
+    }
 }
