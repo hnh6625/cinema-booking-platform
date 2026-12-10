@@ -55,10 +55,10 @@ Interactive API documentation (Swagger UI) is available at `/swagger-ui/index.ht
 
 ## Roadmap
 
-| Sprint | Goal | Status |
-|---|---|---|
-| 1 | Project skeleton, migrations, authentication, authorization, CI | Planned |
-| 2 | Admin management APIs, validation, unified errors, API docs | Planned |
+| Sprint | Goal | Status  |
+|---|---|---------|
+| 1 | Project skeleton, migrations, authentication, authorization, CI | Done    |
+| 2 | Admin management APIs, validation, unified errors, API docs | Done    |
 | 3 | Public browsing APIs, seat map, pagination, query optimization | Planned |
 | 4 | Seat holding, double-booking prevention, hold expiry, concurrency tests | Planned |
 | 5 | Booking, simulated payment, idempotency, first load test | Planned |
