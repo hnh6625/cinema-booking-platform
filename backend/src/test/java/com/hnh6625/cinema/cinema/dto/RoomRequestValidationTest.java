@@ -115,4 +115,13 @@ public class RoomRequestValidationTest {
                 List.of(row("A", 10, SeatType.STANDARD), row("B", 0, SeatType.STANDARD)))))
                 .containsExactly("rows[1].seatCount");
     }
+
+    @Test
+    void nullRow_isRejected() {
+        List<SeatRowRequest> rows = new java.util.ArrayList<>(validRows());
+        rows.add(null);
+
+        assertThat(violatedProperties(new RoomRequest("Room 1", rows)))
+                .singleElement().asString().startsWith("rows");
+    }
 }
