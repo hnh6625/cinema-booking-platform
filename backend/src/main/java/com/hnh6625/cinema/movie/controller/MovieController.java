@@ -37,4 +37,11 @@ public class MovieController {
     public void delete(@PathVariable Long id) {
         movieService.delete(id);
     }
+
+    @GetMapping("/{id}")
+    public MovieResponse get(@PathVariable Long id) {
+        return movieService.get(id);
+    }
 }
+
+

@@ -193,4 +193,30 @@ public class MovieControllerTest extends AbstractIntegrationTest {
         createMovie(token, movieJson("Avengers", "NOW_SHOWING", "null"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void getMovie_withoutToken_returns200WithDetails() throws Exception {
+        Genre action = genreRepository.save(new Genre("Action"));
+        Movie movie = savedMovie(action);
+
+        mockMvc.perform(get("/api/v1/movies/{id}", movie.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Avengers"))
+                .andExpect(jsonPath("$.description").value("Hero movie"))
+                .andExpect(jsonPath("$.durationMinutes").value(120))
+                .andExpect(jsonPath("$.ageRating").value("T13"))
+                .andExpect(jsonPath("$.genres[0].name").value("Action"));
+    }
+
+    @Test
+    void getMovie_whenUnknown_returns404() throws Exception {
+        mockMvc.perform(get("/api/v1/movies/{id}", 999999L))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteMovie_withoutToken_returns401EvenThoughGetIsPublic() throws Exception {
+        mockMvc.perform(delete("/api/v1/movies/{id}", 1L))
+                .andExpect(status().isUnauthorized());
+    }
 }

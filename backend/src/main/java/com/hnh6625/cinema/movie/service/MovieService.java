@@ -90,4 +90,9 @@ public class MovieService implements MovieLookup {
                 movie.getStatus() == MovieStatus.ENDED
         );
     }
+
+    @Transactional(readOnly = true)
+    public MovieResponse get(Long id) {
+        return MovieResponse.from(findMovie(id));
+    }
 }
