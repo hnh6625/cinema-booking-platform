@@ -13,7 +13,7 @@ public record RoomRequest(
     @NotEmpty
     @Size(max = 26)
     @Valid
-    List<SeatRowRequest> rows
+    List<@NotNull @Valid SeatRowRequest> rows
 
 ) {
 }

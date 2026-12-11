@@ -3,6 +3,7 @@ package com.hnh6625.cinema.auth.config;
 import com.hnh6625.cinema.AbstractIntegrationTest;
 import com.hnh6625.cinema.auth.entity.Role;
 import com.hnh6625.cinema.auth.entity.User;
+import com.hnh6625.cinema.auth.exception.InvalidPhoneNumberException;
 import com.hnh6625.cinema.auth.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Transactional
 public class AdminSeederTest extends AbstractIntegrationTest {
@@ -63,5 +65,41 @@ public class AdminSeederTest extends AbstractIntegrationTest {
     @Test
     void adminSeeder_isRegisteredAsABean_soItRunsOnStartup() {
         assertThat(applicationContext.getBeansOfType(AdminSeeder.class)).hasSize(1);
+    }
+
+    @Test
+    void seed_whenPhoneIsInNationalFormat_storesItNormalized() {
+        AdminProperties properties = new AdminProperties("admin@x.com", "0902222222", "admin-password");
+
+        seederWith(properties).seed();
+
+        User admin = userRepository.findByEmailIgnoreCase("admin@x.com").orElseThrow();
+        assertThat(admin.getPhone()).isEqualTo("+84902222222");
+    }
+
+    @Test
+    void seed_whenEmailHasSurroundingSpaces_storesItTrimmed() {
+        AdminProperties properties = new AdminProperties("  admin@x.com  ", "+84902222222", "admin-password");
+
+        seederWith(properties).seed();
+
+        assertThat(userRepository.findByEmailIgnoreCase("admin@x.com")).isPresent();
+    }
+
+    @Test
+    void seed_whenPhoneIsInvalid_throwsInvalidPhoneNumberException() {
+        AdminProperties properties = new AdminProperties("admin@x.com", "12345", "admin-password");
+
+        assertThatThrownBy(() -> seederWith(properties).seed())
+                .isInstanceOf(InvalidPhoneNumberException.class);
+    }
+
+    @Test
+    void seed_whenPhoneBelongsToAnotherUser_throwsIllegalStateException() {
+        userRepository.save(new User("other@x.com", "+84902222222", "hash", Role.USER, clock.instant()));
+        AdminProperties properties = new AdminProperties("admin@x.com", "0902222222", "admin-password");
+
+        assertThatThrownBy(() -> seederWith(properties).seed())
+                .isInstanceOf(IllegalStateException.class);
     }
 }

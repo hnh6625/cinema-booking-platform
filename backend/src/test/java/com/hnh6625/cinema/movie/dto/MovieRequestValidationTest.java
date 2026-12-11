@@ -7,6 +7,7 @@ import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -94,5 +95,22 @@ public class MovieRequestValidationTest {
         MovieRequest request = request("Avengers", 120, AgeRating.T13, MovieStatus.NOW_SHOWING,
                 Set.of(1L, 2L, 3L, 4L, 5L));
         assertThat(violatedFields(request)).isEmpty();
+    }
+
+    @Test
+    void nullGenreId_isRejected() {
+        Set<Long> ids = new HashSet<>();
+        ids.add(null);
+
+        MovieRequest request = request("Avengers", 120, AgeRating.T13, MovieStatus.NOW_SHOWING, ids);
+
+        assertThat(violatedFields(request)).singleElement().asString().startsWith("genreIds");
+    }
+
+    @Test
+    void genreIdOfZero_isRejected() {
+        MovieRequest request = request("Avengers", 120, AgeRating.T13, MovieStatus.NOW_SHOWING, Set.of(0L));
+
+        assertThat(violatedFields(request)).singleElement().asString().startsWith("genreIds");
     }
 }

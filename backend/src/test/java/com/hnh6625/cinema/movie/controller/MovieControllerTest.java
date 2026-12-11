@@ -185,4 +185,12 @@ public class MovieControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest());
 
     }
+
+    @Test
+    void createMovie_withNullGenreId_returns400() throws Exception {
+        String token = tokenFor(Role.ADMIN);
+
+        createMovie(token, movieJson("Avengers", "NOW_SHOWING", "null"))
+                .andExpect(status().isBadRequest());
+    }
 }

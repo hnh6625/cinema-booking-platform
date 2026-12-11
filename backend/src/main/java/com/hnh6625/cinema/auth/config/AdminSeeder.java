@@ -1,5 +1,6 @@
 package com.hnh6625.cinema.auth.config;
 
+import com.hnh6625.cinema.auth.PhoneNumberNormalizer;
 import com.hnh6625.cinema.auth.entity.Role;
 import com.hnh6625.cinema.auth.entity.User;
 import com.hnh6625.cinema.auth.repository.UserRepository;
@@ -31,13 +32,19 @@ public class AdminSeeder implements ApplicationRunner {
     }
 
     public void seed() {
-        if(isMissing(properties.email()) || isMissing(properties.phone()) || isMissing(properties.password())) {
+        if (isMissing(properties.email()) || isMissing(properties.phone()) || isMissing(properties.password())) {
             return;
         }
-        if(userRepository.findByEmailIgnoreCase(properties.email()).isPresent()) {
+        String email = properties.email().trim();
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             return;
         }
-        userRepository.save(new User(properties.email(), properties.phone(), passwordEncoder.encode(properties.password()), Role.ADMIN, clock.instant()));
+        String phone = PhoneNumberNormalizer.normalize(properties.phone());
+        if (userRepository.existsByPhone(phone)) {
+            throw new IllegalStateException("The configured admin phone number is already used by another user.");
+        }
+        userRepository.save(new User(email, phone,
+                passwordEncoder.encode(properties.password()), Role.ADMIN, clock.instant()));
     }
 
     private boolean isMissing(String value) {
