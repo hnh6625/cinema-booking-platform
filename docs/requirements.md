@@ -210,6 +210,7 @@ As a **Guest**, I want to **see the details of a movie** so that **I can decide 
 Acceptance criteria
 - [ ] Details include description, duration, age rating and genres.
 - [ ] An unknown movie returns `404`.
+- [ ] Details can be viewed without logging in.
 
 #### US-12: View showtimes of a movie
 **Actor:** Guest | **Priority:** Must | **Sprint:** 3
