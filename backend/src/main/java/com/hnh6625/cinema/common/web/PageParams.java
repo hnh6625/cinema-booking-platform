@@ -6,7 +6,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 public record PageParams(int page, int size) {
-    public static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 100;
 
     public static PageParams of(int page, int size) {

@@ -12,7 +12,7 @@ public class MovieSpecifications {
     }
 
     public static Specification<Movie> statusIn(Collection<MovieStatus> statuses) {
-        return (root, query, cb) -> root.get("status").in(statuses); // TODO
+        return (root, query, cb) -> root.get("status").in(statuses);
     }
 
     public static Specification<Movie> hasGenre(Long genreId) {
