@@ -224,6 +224,11 @@ As a **Guest**, I want to **list the upcoming showtimes of a movie by date and c
 Acceptance criteria
 - [ ] Only showtimes that have not started are listed.
 - [ ] Results can be filtered by date and cinema and are paginated.
+- [ ] The list can be viewed without logging in.
+- [ ] An unknown movie returns `404`. A movie without upcoming showtimes returns an empty list.
+- [ ] The date filter uses the Vietnam time zone (UTC+7): a showtime at 23:59 on that day is included, one at 00:00 the next day is not.
+- [ ] Each showtime shows its start and end time, prices, room and cinema.
+- [ ] Showtimes are sorted by start time, earliest first.
 
 Rules: BR-31
 
