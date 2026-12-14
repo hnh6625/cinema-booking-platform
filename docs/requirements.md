@@ -199,6 +199,10 @@ As a **Guest**, I want to **browse movies filtered by status and genre** so that
 Acceptance criteria
 - [ ] The list shows title, age rating, genres and status.
 - [ ] Results can be filtered by status and by genre, and are paginated.
+- [ ] The list can be viewed without logging in.
+- [ ] Without a status filter, movies that are now showing or coming soon are listed, sorted by title. Ended movies appear only when `status=ENDED` is requested.
+- [ ] A page past the last one returns an empty list.
+- [ ] A page below 0, or a size below 1 or above 100, is rejected with `400`.
 
 Rules: BR-31
 
@@ -242,6 +246,7 @@ As a **Guest**, I want to **search movies by part of the title** so that **I can
 
 Acceptance criteria
 - [ ] Search is case-insensitive and combines with the genre and status filters.
+- [ ] The search matches any part of the title; `%` and `_` in the search text are treated as plain characters.
 
 ### Seat holding and payment (Sprints 4 to 6)
 
