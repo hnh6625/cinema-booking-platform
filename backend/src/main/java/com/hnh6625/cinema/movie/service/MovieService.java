@@ -1,8 +1,12 @@
 package com.hnh6625.cinema.movie.service;
 
+import com.hnh6625.cinema.common.exception.InvalidRequestException;
+import com.hnh6625.cinema.common.web.PageParams;
+import com.hnh6625.cinema.common.web.PageResponse;
 import com.hnh6625.cinema.movie.dto.MovieInfo;
 import com.hnh6625.cinema.movie.dto.MovieRequest;
 import com.hnh6625.cinema.movie.dto.MovieResponse;
+import com.hnh6625.cinema.movie.dto.MovieSummaryResponse;
 import com.hnh6625.cinema.movie.entity.Genre;
 import com.hnh6625.cinema.movie.entity.Movie;
 import com.hnh6625.cinema.movie.entity.MovieStatus;
@@ -10,6 +14,10 @@ import com.hnh6625.cinema.movie.exception.MovieNotFoundException;
 import com.hnh6625.cinema.movie.exception.UnknownGenreException;
 import com.hnh6625.cinema.movie.repository.GenreRepository;
 import com.hnh6625.cinema.movie.repository.MovieRepository;
+import com.hnh6625.cinema.movie.repository.MovieSpecifications;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +29,10 @@ import java.util.Set;
 @Service
 @Transactional
 public class MovieService implements MovieLookup {
+
+    private static final Sort LIST_SORT = Sort.by("title").and(Sort.by("id"));
+    private static final int MAX_SEARCH_LENGTH = 255;
+
     private final MovieRepository movieRepository;
     private final GenreRepository genreRepository;
     private final Clock clock;
@@ -94,5 +106,33 @@ public class MovieService implements MovieLookup {
     @Transactional(readOnly = true)
     public MovieResponse get(Long id) {
         return MovieResponse.from(findMovie(id));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<MovieSummaryResponse> list(MovieStatus status, Long genreId,
+                                                   String title, int page, int size) {
+        PageParams params = PageParams.of(page, size);
+        String text = title == null ? "" : title.trim();
+        if (text.length() > MAX_SEARCH_LENGTH) {
+            throw new InvalidRequestException("Search text must not exceed \" + MAX_SEARCH_LENGTH + \" characters.");
+        }
+
+        Specification<Movie> spec = MovieSpecifications.statusIn(statusesFor(status));
+        if (genreId != null) {
+            spec = spec.and(MovieSpecifications.hasGenre(genreId));
+        }
+        if (!text.isEmpty()) {
+            spec = spec.and(MovieSpecifications.titleContains(text));
+        }
+
+        Page<Movie> result = movieRepository.findAll(spec, params.toPageable(LIST_SORT));
+        return PageResponse.from(result.map(MovieSummaryResponse::from));
+    }
+
+    private static List<MovieStatus> statusesFor(MovieStatus status) {
+        if (status == null) {
+            return List.of(MovieStatus.NOW_SHOWING, MovieStatus.COMING_SOON);
+        }
+        return List.of(status);
     }
 }

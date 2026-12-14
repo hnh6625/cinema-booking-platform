@@ -74,6 +74,15 @@ public class MovieControllerTest extends AbstractIntegrationTest {
                 AgeRating.T13, MovieStatus.NOW_SHOWING, Set.of(genre), Instant.now()));
     }
 
+    private Movie movie(String title, MovieStatus status, Genre... genres) {
+        return movieRepository.save(new Movie(title, "Hero movie", 120, AgeRating.T13,
+                status, Set.of(genres), Instant.now()));
+    }
+
+    private ResultActions getMovies(String query) throws Exception {
+        return mockMvc.perform(get("/api/v1/movies" + (query.isEmpty() ? "" : "?" + query)));
+    }
+
     @Test
     void createMovie_asAdmin_returns201WithBody() throws Exception {
         Genre action = genreRepository.save(new Genre("Action"));
@@ -218,5 +227,115 @@ public class MovieControllerTest extends AbstractIntegrationTest {
     void deleteMovie_withoutToken_returns401EvenThoughGetIsPublic() throws Exception {
         mockMvc.perform(delete("/api/v1/movies/{id}", 1L))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listMovies_withoutToken_returns200WithPagingFacts() throws Exception {
+        Genre action = genreRepository.save(new Genre("Action"));
+        movie("Avengers", MovieStatus.NOW_SHOWING, action);
+
+        getMovies("")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].title").value("Avengers"))
+                .andExpect(jsonPath("$.content[0].ageRating").value("T13"))
+                .andExpect(jsonPath("$.content[0].genres[0].name").value("Action"))
+                .andExpect(jsonPath("$.content[0].description").doesNotExist())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void listMovies_withoutStatus_hidesEndedMovies() throws Exception {
+        movie("A", MovieStatus.NOW_SHOWING);
+        movie("B", MovieStatus.COMING_SOON);
+        movie("C", MovieStatus.ENDED);
+
+        getMovies("").andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void listMovies_withStatusEnded_returnsEndedMovies() throws Exception {
+        movie("A", MovieStatus.NOW_SHOWING);
+        movie("C", MovieStatus.ENDED);
+
+        getMovies("status=ENDED")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("C"));
+    }
+
+    @Test
+    void listMovies_combinesStatusGenreAndTitle() throws Exception {
+        Genre action = genreRepository.save(new Genre("Action"));
+        movie("Avengers", MovieStatus.NOW_SHOWING, action);
+        movie("Avatar", MovieStatus.COMING_SOON, action);
+        movie("Avocado", MovieStatus.NOW_SHOWING);
+
+        getMovies("status=NOW_SHOWING&genreId=" + action.getId() + "&title=av")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Avengers"));
+    }
+
+    @Test
+    void listMovies_secondPage_returnsTheRemainingMovies() throws Exception {
+        movie("A", MovieStatus.NOW_SHOWING);
+        movie("B", MovieStatus.NOW_SHOWING);
+        movie("C", MovieStatus.NOW_SHOWING);
+
+        getMovies("size=2&page=1")
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("C"))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2));
+    }
+
+    @Test
+    void listMovies_pagePastTheLast_returnsEmptyContent() throws Exception {
+        movie("A", MovieStatus.NOW_SHOWING);
+
+        getMovies("page=5")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void listMovies_withBlankTitle_ignoresTheSearch() throws Exception {
+        movie("A", MovieStatus.NOW_SHOWING);
+
+        mockMvc.perform(get("/api/v1/movies").queryParam("title", "  "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void listMovies_withSizeOf100_returns200() throws Exception {
+        getMovies("size=100").andExpect(status().isOk());
+    }
+
+    @Test
+    void listMovies_withSizeAbove100_returns400() throws Exception {
+        getMovies("size=101").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listMovies_withZeroSize_returns400() throws Exception {
+        getMovies("size=0").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listMovies_withNegativePage_returns400() throws Exception {
+        getMovies("page=-1").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listMovies_withUnknownStatus_returns400() throws Exception {
+        getMovies("status=FOO").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listMovies_withTooLongTitle_returns400() throws Exception {
+        getMovies("title=" + "a".repeat(256)).andExpect(status().isBadRequest());
     }
 }
