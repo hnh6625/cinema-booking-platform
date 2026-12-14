@@ -1,5 +1,6 @@
 package com.hnh6625.cinema.movie.service;
 
+import com.hnh6625.cinema.common.exception.InvalidRequestException;
 import com.hnh6625.cinema.movie.dto.GenreResponse;
 import com.hnh6625.cinema.movie.dto.MovieInfo;
 import com.hnh6625.cinema.movie.dto.MovieRequest;
@@ -229,6 +230,20 @@ public class MovieServiceTest {
                 Set.of(), Instant.parse("2025-01-01T00:00:00Z"));
         ReflectionTestUtils.setField(movie, "id", id);
         return movie;
+    }
+
+    @Test
+    void list_withInvalidPageParams_throwsAndDoesNotQuery() {
+        assertThatThrownBy(() -> service.list(null, null, null, 0, 101))
+                .isInstanceOf(InvalidRequestException.class);
+        verifyNoInteractions(movieRepository);
+    }
+
+    @Test
+    void list_withTooLongSearchText_throwsAndDoesNotQuery() {
+        assertThatThrownBy(() -> service.list(null, null, "a".repeat(256), 0, 20))
+                .isInstanceOf(InvalidRequestException.class);
+        verifyNoInteractions(movieRepository);
     }
 
 
