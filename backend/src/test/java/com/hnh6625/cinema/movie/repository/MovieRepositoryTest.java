@@ -27,24 +27,24 @@ public class MovieRepositoryTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-        private Movie newMovie(Set<Genre> genres, AgeRating ageRating) {
-            return new Movie(
-                    "Avengers",
-                    "Hero movie",
-                    120,
-                    ageRating,
-                    MovieStatus.NOW_SHOWING,
-                    genres,
-                    Instant.now()
-                    );
-        }
+    private Movie newMovie(Set<Genre> genres, AgeRating ageRating) {
+        return new Movie(
+                "Avengers",
+                "Hero movie",
+                120,
+                ageRating,
+                MovieStatus.NOW_SHOWING,
+                genres,
+                Instant.now()
+        );
+    }
 
     @Test
     void save_movieWithGenres_persistsLinks() {
         Genre action = genreRepository.save(new Genre("Action"));
         Genre comedy = genreRepository.save(new Genre("Comedy"));
 
-        Set<Genre> genres = Set.of(action,comedy);
+        Set<Genre> genres = Set.of(action, comedy);
         Movie savedMovie = newMovie(genres, AgeRating.T13);
         movieRepository.save(savedMovie);
         Long movieId = savedMovie.getId();
@@ -96,7 +96,7 @@ public class MovieRepositoryTest extends AbstractIntegrationTest {
                 "SELECT age_rating from movies where id = ?",
                 String.class,
                 movieId
-                );
+        );
 
         assertThat(sql).isEqualTo("T13");
     }
