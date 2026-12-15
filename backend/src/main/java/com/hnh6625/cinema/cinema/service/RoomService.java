@@ -112,6 +112,26 @@ public class RoomService implements RoomLookup{
         if (!roomRepository.existsById(roomId)) {
             throw new RoomNotFoundException(roomId);
         }
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findRoomIdsByCinemaId(Long cinemaId) {
+        return roomRepository.findIdsByCinemaId(cinemaId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, RoomInfo> getRoomInfos(Collection<Long> roomIds) {
+        if (roomIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, RoomInfo> infos = new HashMap<>();
+        for (Room room : roomRepository.findAllWithCinemaByIdIn(roomIds)) {
+            Cinema cinema = room.getCinema();
+            infos.put(room.getId(),
+                    new RoomInfo(room.getId(), room.getName(), cinema.getId(), cinema.getName()));
+        }
+        return infos;
     }
 }
