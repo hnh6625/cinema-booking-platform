@@ -2,6 +2,7 @@ package com.hnh6625.cinema.support;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
@@ -43,13 +44,18 @@ public class SqlFixtures {
     }
 
     public Long insertShowtime(Long movieId, Long roomId, int startHour) {
-        OffsetDateTime start = OffsetDateTime.of(2026, 12, 1, startHour, 0, 0, 0, ZoneOffset.UTC);
+        return insertShowtime(movieId, roomId,
+                OffsetDateTime.of(2026, 12, 1, startHour, 0, 0, 0, ZoneOffset.UTC).toInstant());
+    }
+
+    public Long insertShowtime(Long movieId, Long roomId, Instant startTime) {
+        OffsetDateTime start = startTime.atOffset(ZoneOffset.UTC);
         return jdbc.queryForObject("""
-                insert into showtimes (movie_id, room_id, start_time, end_time, blocked_until,
-                                       base_price, vip_surcharge, version, created_at)
-                values (?, ?, ?, ?, ?, 100000, 0, 0, now())
-                returning id
-                """, Long.class, movieId, roomId, start, start.plusHours(2),
+            insert into showtimes (movie_id, room_id, start_time, end_time, blocked_until,
+                                   base_price, vip_surcharge, version, created_at)
+            values (?, ?, ?, ?, ?, 100000, 0, 0, now())
+            returning id
+            """, Long.class, movieId, roomId, start, start.plusHours(2),
                 start.plusHours(2).plusMinutes(15));
     }
 }
