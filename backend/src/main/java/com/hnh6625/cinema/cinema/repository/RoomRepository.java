@@ -16,7 +16,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     boolean existsByCinemaId(Long cinemaId);
 
     @Query("select r.id from Room r where r.cinema.id = :cinemaId")
-    List<Long> findIdsByCinemaId(@Param("ids") Long cinemaId);
+    List<Long> findIdsByCinemaId(@Param("cinemaId") Long cinemaId);
 
     @Query("select r from Room r join fetch r.cinema where r.id in :ids")
     List<Room> findAllWithCinemaByIdIn(@Param("ids")Collection<Long> ids);
