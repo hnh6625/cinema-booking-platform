@@ -1,9 +1,6 @@
 package com.hnh6625.cinema.cinema.service;
 
-import com.hnh6625.cinema.cinema.dto.RoomRenameRequest;
-import com.hnh6625.cinema.cinema.dto.RoomRequest;
-import com.hnh6625.cinema.cinema.dto.RoomResponse;
-import com.hnh6625.cinema.cinema.dto.SeatRowRequest;
+import com.hnh6625.cinema.cinema.dto.*;
 import com.hnh6625.cinema.cinema.entity.Cinema;
 import com.hnh6625.cinema.cinema.entity.Room;
 import com.hnh6625.cinema.cinema.entity.Seat;
@@ -112,6 +109,26 @@ public class RoomService implements RoomLookup{
         if (!roomRepository.existsById(roomId)) {
             throw new RoomNotFoundException(roomId);
         }
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findRoomIdsByCinemaId(Long cinemaId) {
+        return roomRepository.findIdsByCinemaId(cinemaId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, RoomInfo> getRoomInfos(Collection<Long> roomIds) {
+        if (roomIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, RoomInfo> infos = new HashMap<>();
+        for (Room room : roomRepository.findAllWithCinemaByIdIn(roomIds)) {
+            Cinema cinema = room.getCinema();
+            infos.put(room.getId(),
+                    new RoomInfo(room.getId(), room.getName(), cinema.getId(), cinema.getName()));
+        }
+        return infos;
     }
 }

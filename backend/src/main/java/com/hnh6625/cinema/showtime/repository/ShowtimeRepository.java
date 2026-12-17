@@ -2,12 +2,13 @@ package com.hnh6625.cinema.showtime.repository;
 
 import com.hnh6625.cinema.showtime.entity.Showtime;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 
-public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
+public interface ShowtimeRepository extends JpaRepository<Showtime, Long>, JpaSpecificationExecutor<Showtime> {
     boolean existsByMovieId(Long movieId);
     boolean existsByRoomId(Long roomId);
 
