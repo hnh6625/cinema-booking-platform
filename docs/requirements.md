@@ -222,14 +222,15 @@ Acceptance criteria
 As a **Guest**, I want to **list the upcoming showtimes of a movie by date and cinema** so that **I can pick a session**.
 
 Acceptance criteria
-- [ ] Only showtimes that have not started are listed.
-- [ ] Results can be filtered by date and cinema and are paginated.
-- [ ] The list can be viewed without logging in.
-- [ ] An unknown movie returns `404`. A movie without upcoming showtimes returns an empty list.
-- [ ] The date filter uses the Vietnam time zone (UTC+7): a showtime at 23:59 on that day is included, one at 00:00 the next day is not.
-- [ ] Each showtime shows its start and end time, prices, room and cinema.
-- [ ] Showtimes are sorted by start time, earliest first.
-
+- [ ] The list is public: no login is needed.
+- [ ] An unknown movie returns `404`; a movie with no upcoming showtimes returns `200` with an empty list.
+- [ ] Only showtimes that have not started (start time after now) are listed.
+- [ ] Results can be filtered by date, read in Vietnam time (`Asia/Ho_Chi_Minh`), and by cinema.
+- [ ] A showtime at 23:59:59 of the chosen date is included; one at 00:00:00 of the next day is not.
+- [ ] An unknown cinema returns an empty list, not `404`.
+- [ ] Each showtime shows start and end time, base price, VIP surcharge, room and cinema.
+- [ ] Results are sorted by start time and paginated.
+- [ ] An invalid page, size or date returns `400`.
 Rules: BR-31
 
 #### US-13: View the seat map of a showtime
