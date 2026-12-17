@@ -1,4 +1,4 @@
-package com.hnh6625.cinema.cinema.service;
+package com.hnh6625.cinema.cinema.dto;
 
 public record RoomInfo(
         Long roomId,

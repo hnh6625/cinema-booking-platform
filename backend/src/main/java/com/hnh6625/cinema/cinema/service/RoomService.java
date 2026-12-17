@@ -1,9 +1,6 @@
 package com.hnh6625.cinema.cinema.service;
 
-import com.hnh6625.cinema.cinema.dto.RoomRenameRequest;
-import com.hnh6625.cinema.cinema.dto.RoomRequest;
-import com.hnh6625.cinema.cinema.dto.RoomResponse;
-import com.hnh6625.cinema.cinema.dto.SeatRowRequest;
+import com.hnh6625.cinema.cinema.dto.*;
 import com.hnh6625.cinema.cinema.entity.Cinema;
 import com.hnh6625.cinema.cinema.entity.Room;
 import com.hnh6625.cinema.cinema.entity.Seat;

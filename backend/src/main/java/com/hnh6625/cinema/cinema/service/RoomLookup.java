@@ -1,5 +1,7 @@
 package com.hnh6625.cinema.cinema.service;
 
+import com.hnh6625.cinema.cinema.dto.RoomInfo;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
