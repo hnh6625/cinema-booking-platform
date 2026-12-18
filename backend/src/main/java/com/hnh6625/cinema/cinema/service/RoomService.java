@@ -11,7 +11,6 @@ import com.hnh6625.cinema.cinema.exception.RoomNotFoundException;
 import com.hnh6625.cinema.cinema.repository.CinemaRepository;
 import com.hnh6625.cinema.cinema.repository.RoomRepository;
 import com.hnh6625.cinema.cinema.repository.SeatRepository;
-import com.hnh6625.cinema.movie.service.RoomDeletionGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

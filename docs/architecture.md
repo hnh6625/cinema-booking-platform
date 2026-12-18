@@ -63,8 +63,7 @@ flowchart TD
 - **No cycles.** `payment` does not know about bookings: it receives a booking id and an amount. `reservation` does not know about bookings beyond an id.
 - A module calls another only through its public service interface, never its repositories or entities.
 - **One documented exception:** the seat-map query joins `showtime_seats` with `seats` in a single read-only SQL statement, because reading it module by module would be slow (NFR-01). Writes never cross module boundaries this way.
-- These rules can be enforced with an architecture test (for example ArchUnit) so a violation fails the build.
-
+- These rules are enforced by ArchitectureTest (ArchUnit); a violation fails the build.
 ## 3. Layers inside a module
 
 ```
