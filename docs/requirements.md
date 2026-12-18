@@ -52,7 +52,7 @@ This document defines what the system does and the rules it follows. It is the i
 | US-25 | Stay logged in with a refresh token | User | Should | 2 |
 | US-26 | Log out | User | Should | 2 |
 
-### Authentication and authorization (Sprint 1)
+### Authentication and authorization (Sprints 1 and 2)
 
 #### US-01: Register an account
 **Actor:** Guest | **Priority:** Must | **Sprint:** 1
@@ -92,6 +92,20 @@ Acceptance criteria
 - [ ] Public endpoints work without a token.
 
 Rules: BR-04
+
+#### US-25: Stay logged in with a refresh token
+**Actor:** User | **Priority:** Should | **Sprint:** 2
+
+As a **User**, I want to **exchange my refresh token for new tokens** so that **I stay logged in without typing my password again**.
+
+Acceptance criteria
+- [ ] A valid refresh token returns a new access token and a new refresh token.
+- [ ] The refresh token that was just used can no longer be used.
+- [ ] Presenting a refresh token that was already used revokes every refresh token of that User, forcing a new login.
+- [ ] An expired, revoked or unknown refresh token is rejected with `401`.
+- [ ] If two requests present the same refresh token at the same time, only one succeeds; the other is rejected.
+
+Rules: BR-32, BR-33, BR-34
 
 #### US-26: Log out
 **Actor:** User | **Priority:** Should | **Sprint:** 2
@@ -180,14 +194,16 @@ Rules: BR-08, BR-09, BR-10
 As an **Admin**, I want **safe edits and deletion of showtimes** so that **existing customers are not harmed**.
 
 Acceptance criteria
-Acceptance criteria
-- [ ] A valid refresh token returns a new access token and a new refresh token.
-- [ ] The refresh token that was just used can no longer be used.
-- [ ] Presenting a refresh token that was already used revokes every refresh token of that User, forcing a new login.
-- [ ] An expired, revoked or unknown refresh token is rejected with `401`.
-- [ ] If two requests present the same refresh token at the same time, only one succeeds; the other is rejected.
+- [ ] An Admin can change the start time, base price and VIP surcharge of a showtime; the request carries the version that was read.
+- [ ] Changing the start time recalculates the end time and the blocked time.
+- [ ] A new start time that overlaps another showtime in the same room is rejected with `409`; moving a showtime inside its own old time slot is accepted.
+- [ ] A new start time in the past is rejected with `400`.
+- [ ] A request with an outdated version is rejected with `409` and changes nothing; a missing version is rejected with `400`.
+- [ ] Deleting a showtime also removes its seat states.
+- [ ] An unknown showtime returns `404` for both edit and delete.
+- [ ] Only admins can edit or delete a showtime (`401` without a token, `403` for a regular user).
 
-Rules: BR-12, BR-13, BR-22, BR-37
+Rules: BR-10, BR-13, BR-37
 
 ### Public browsing (Sprint 3)
 
@@ -231,6 +247,7 @@ Acceptance criteria
 - [ ] Each showtime shows start and end time, base price, VIP surcharge, room and cinema.
 - [ ] Results are sorted by start time and paginated.
 - [ ] An invalid page, size or date returns `400`.
+
 Rules: BR-31
 
 #### US-13: View the seat map of a showtime
@@ -239,11 +256,15 @@ Rules: BR-31
 As a **Guest**, I want to **see which seats are available, held or sold** so that **I can choose seats**.
 
 Acceptance criteria
-- [ ] Every seat of the room is shown with its row, number, type, price and state.
-- [ ] A seat whose hold has expired is shown as `AVAILABLE`.
-- [ ] The response meets NFR-01.
+- [ ] The seat map is public: no login is needed.
+- [ ] An unknown showtime returns `404`.
+- [ ] Every seat of the room is shown with its row, number, type, price and state (`AVAILABLE`, `HELD` or `SOLD`).
+- [ ] The price of a seat is the showtime base price plus the VIP surcharge for VIP seats.
+- [ ] Seats are sorted by row and number; the seat map is not paginated.
+- [ ] The seat map is read with a single SQL statement.
 
-Rules: BR-20, BR-22
+Rules: BR-22
+Non-functional: NFR-01 (measured by the load test in Sprint 6)
 
 #### US-14: Search movies by title
 **Actor:** Guest | **Priority:** Should | **Sprint:** 3
@@ -269,8 +290,9 @@ Acceptance criteria
 - [ ] Two Users holding the same seat at the same moment: exactly one succeeds, the other gets a conflict error.
 - [ ] Holding more than the maximum number of seats is rejected.
 - [ ] A User who already has an active `PENDING` booking cannot start another.
+- [ ] A seat whose hold has expired is shown as AVAILABLE in the seat map (BR-20).
 
-Rules: BR-14, BR-15, BR-16, BR-17, BR-18, BR-19, BR-22, BR-28
+Rules: BR-14, BR-15, BR-16, BR-17, BR-18, BR-19, BR-20, BR-22, BR-28
 Non-functional: NFR-02, NFR-03, NFR-04
 
 #### US-16: Expired holds are released automatically
@@ -404,6 +426,7 @@ Acceptance criteria
 | BR-12 | A showtime with an active (`PENDING`) or `CONFIRMED` booking cannot be deleted, and its room and start time cannot change. |
 | BR-13 | Concurrent edits of the same record are detected with a version check: the client sends the version it read, and if the record has changed since, the save fails with a conflict error (`409`). |
 | BR-37 | The movie and the room of a showtime cannot be changed after it is created. To change them, delete the showtime and create a new one. |
+
 ### Seat holding
 
 | ID | Rule |
