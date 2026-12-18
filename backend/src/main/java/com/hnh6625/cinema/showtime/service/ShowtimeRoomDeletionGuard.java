@@ -1,6 +1,6 @@
 package com.hnh6625.cinema.showtime.service;
 
-import com.hnh6625.cinema.movie.service.RoomDeletionGuard;
+import com.hnh6625.cinema.cinema.service.RoomDeletionGuard;
 import com.hnh6625.cinema.showtime.exception.RoomHasShowtimesException;
 import com.hnh6625.cinema.showtime.repository.ShowtimeRepository;
 import org.springframework.stereotype.Component;

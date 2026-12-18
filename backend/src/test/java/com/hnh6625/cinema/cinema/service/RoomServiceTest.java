@@ -15,7 +15,6 @@ import com.hnh6625.cinema.cinema.exception.RoomNotFoundException;
 import com.hnh6625.cinema.cinema.repository.CinemaRepository;
 import com.hnh6625.cinema.cinema.repository.RoomRepository;
 import com.hnh6625.cinema.cinema.repository.SeatRepository;
-import com.hnh6625.cinema.movie.service.RoomDeletionGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
