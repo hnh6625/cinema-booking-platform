@@ -261,7 +261,7 @@ Acceptance criteria
 - [ ] Every seat of the room is shown with its row, number, type, price and state (`AVAILABLE`, `HELD` or `SOLD`).
 - [ ] The price of a seat is the showtime base price plus the VIP surcharge for VIP seats.
 - [ ] Seats are sorted by row and number; the seat map is not paginated.
-- [ ] The seat map is read with a single SQL statement.
+- [ ] The seat states are read with one SQL statement that joins the seats and their state, not one query per seat.
 
 Rules: BR-22
 Non-functional: NFR-01 (measured by the load test in Sprint 6)
