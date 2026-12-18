@@ -1,6 +1,7 @@
 package com.hnh6625.cinema.reservation.service;
 
 import com.hnh6625.cinema.AbstractIntegrationTest;
+import com.hnh6625.cinema.reservation.dto.SeatState;
 import com.hnh6625.cinema.support.SqlFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,10 +19,19 @@ public class ShowtimeSeatServiceIntegrationTest extends AbstractIntegrationTest 
     private ShowtimeSeatInitializer showtimeSeatInitializer;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private SeatStateReader seatStateReader;
 
     private List<Long> seatIdsOf(Long showtimeId) {
         return jdbcTemplate.queryForList("select seat_id from showtime_seats where showtime_id = ?",
                 Long.class, showtimeId);
+    }
+
+    private void markSeat(Long showtimeId, Long seatId, String status) {
+        jdbcTemplate.update("""
+            update showtime_seats set status = ?, booking_id = 99
+            where showtime_id = ? and seat_id = ?
+            """, status, showtimeId, seatId);
     }
 
     private SqlFixtures sqlFixtures;
@@ -80,5 +90,93 @@ public class ShowtimeSeatServiceIntegrationTest extends AbstractIntegrationTest 
         assertThat(seatIdsOf(showtimeId2))
                 .containsExactlyInAnyOrder(seat1, seat2);
 
+    }
+
+    @Test
+    void findSeatStates_returnsEverySeatOfTheRoomWithItsDetails() {
+        Long movieId = sqlFixtures.insertMovie();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long a1 = sqlFixtures.insertSeat(roomId, "A", 1);
+        Long a2 = sqlFixtures.insertSeat(roomId, "A", 2);
+        Long showtimeId = sqlFixtures.insertShowtime(movieId, roomId, 18);
+        showtimeSeatInitializer.initializeSeats(showtimeId, roomId);
+
+        List<SeatState> seats = seatStateReader.findSeatStates(showtimeId);
+
+        assertThat(seats).containsExactly(
+                new SeatState(a1, "A", 1, "STANDARD", "AVAILABLE"),
+                new SeatState(a2, "A", 2, "STANDARD", "AVAILABLE"));
+    }
+
+    @Test
+    void findSeatStates_isSortedByRowThenNumber() {
+        Long movieId = sqlFixtures.insertMovie();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        sqlFixtures.insertSeat(roomId, "B", 1);
+        sqlFixtures.insertSeat(roomId, "A", 2);
+        sqlFixtures.insertSeat(roomId, "A", 1);
+        Long showtimeId = sqlFixtures.insertShowtime(movieId, roomId, 18);
+        showtimeSeatInitializer.initializeSeats(showtimeId, roomId);
+
+        List<SeatState> seats = seatStateReader.findSeatStates(showtimeId);
+
+        assertThat(seats).extracting(seat -> seat.rowLabel() + seat.seatNumber())
+                .containsExactly("A1", "A2", "B1");
+    }
+
+    @Test
+    void findSeatStates_reflectsTheStoredStatus() {
+        Long movieId = sqlFixtures.insertMovie();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long a1 = sqlFixtures.insertSeat(roomId, "A", 1);
+        Long a2 = sqlFixtures.insertSeat(roomId, "A", 2);
+        sqlFixtures.insertSeat(roomId, "A", 3);
+        Long showtimeId = sqlFixtures.insertShowtime(movieId, roomId, 18);
+        showtimeSeatInitializer.initializeSeats(showtimeId, roomId);
+        markSeat(showtimeId, a1, "HELD");
+        markSeat(showtimeId, a2, "SOLD");
+
+        List<SeatState> seats = seatStateReader.findSeatStates(showtimeId);
+
+        assertThat(seats).extracting(SeatState::status)
+                .containsExactly("HELD", "SOLD", "AVAILABLE");
+    }
+
+    @Test
+    void findSeatStates_ignoresOtherShowtimesOfTheSameRoom() {
+        Long movieId = sqlFixtures.insertMovie();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long a1 = sqlFixtures.insertSeat(roomId, "A", 1);
+        sqlFixtures.insertSeat(roomId, "A", 2);
+        Long morning = sqlFixtures.insertShowtime(movieId, roomId, 10);
+        Long evening = sqlFixtures.insertShowtime(movieId, roomId, 18);
+        showtimeSeatInitializer.initializeSeats(morning, roomId);
+        showtimeSeatInitializer.initializeSeats(evening, roomId);
+        markSeat(morning, a1, "SOLD");
+
+        List<SeatState> seats = seatStateReader.findSeatStates(evening);
+
+        assertThat(seats).hasSize(2);
+        assertThat(seats).extracting(SeatState::status).containsOnly("AVAILABLE");
+    }
+
+    @Test
+    void findSeatStates_withUnknownShowtime_returnsEmptyList() {
+        assertThat(seatStateReader.findSeatStates(999_999L)).isEmpty();
+    }
+
+    @Test
+    void findSeatStates_reportsTheSeatType() {
+        Long movieId = sqlFixtures.insertMovie();
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        sqlFixtures.insertSeat(roomId, "A", 1);
+        Long vip = sqlFixtures.insertSeat(roomId, "A", 2);
+        jdbcTemplate.update("update seats set seat_type = 'VIP' where id = ?", vip);
+        Long showtimeId = sqlFixtures.insertShowtime(movieId, roomId, 18);
+        showtimeSeatInitializer.initializeSeats(showtimeId, roomId);
+
+        List<SeatState> seats = seatStateReader.findSeatStates(showtimeId);
+
+        assertThat(seats).extracting(SeatState::seatType).containsExactly("STANDARD", "VIP");
     }
 }
