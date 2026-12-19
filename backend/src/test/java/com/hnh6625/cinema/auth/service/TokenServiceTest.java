@@ -49,7 +49,7 @@ public class TokenServiceTest {
 
         JwtConfig jwtConfig = new JwtConfig();
         encoder = jwtConfig.jwtEncoder(properties);
-        decoder = jwtConfig.jwtDecoder(properties);
+        decoder = jwtConfig.jwtDecoder(properties, Clock.systemUTC());
 
         user = createUser();
     }
