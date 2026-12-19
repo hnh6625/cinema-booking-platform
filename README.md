@@ -2,7 +2,7 @@
 
 A backend for online cinema ticketing, built around one hard problem: **two people must never be able to buy the same seat**, even when they click at the same moment.
 
-> **Status:** 🚧 In development. Requirements and design are written; implementation starts with Sprint 1. This README is updated as each sprint closes.
+> **Status:** 🚧 In development. Sprints 1 to 3 are done: authentication, admin management and public browsing. Seat holding is next.
 
 ## The problem
 
