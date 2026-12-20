@@ -28,10 +28,11 @@ public class ShowtimeSeatServiceIntegrationTest extends AbstractIntegrationTest 
     }
 
     private void markSeat(Long showtimeId, Long seatId, String status) {
+        Long bookingId = sqlFixtures.insertBooking(showtimeId, "PENDING");
         jdbcTemplate.update("""
-            update showtime_seats set status = ?, booking_id = 99
+            update showtime_seats set status = ?, booking_id = ?
             where showtime_id = ? and seat_id = ?
-            """, status, showtimeId, seatId);
+            """, status, bookingId, showtimeId, seatId);
     }
 
     private SqlFixtures sqlFixtures;
