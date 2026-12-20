@@ -79,14 +79,15 @@ public class SeatMapControllerIntegrationTest extends AbstractIntegrationTest {
         Long sold = fixtures.insertSeat(roomId, "A", 2);
         fixtures.insertSeat(roomId, "A", 3);
         Long showtimeId = showtimeIn(roomId);
+        Long bookingId = fixtures.insertBooking(showtimeId, "PENDING");
         jdbcTemplate.update("""
-                update showtime_seats set status = 'HELD', booking_id = 99
+                update showtime_seats set status = 'HELD', booking_id = ?
                 where showtime_id = ? and seat_id = ?
-                """, showtimeId, held);
+                """, bookingId, showtimeId, held);
         jdbcTemplate.update("""
-                update showtime_seats set status = 'SOLD', booking_id = 99
+                update showtime_seats set status = 'SOLD', booking_id = ?
                 where showtime_id = ? and seat_id = ?
-                """, showtimeId, sold);
+                """, bookingId, showtimeId, sold);
 
         seatMap(showtimeId)
                 .andExpect(jsonPath("$.seats[0].status").value("HELD"))
@@ -115,10 +116,11 @@ public class SeatMapControllerIntegrationTest extends AbstractIntegrationTest {
         Long roomId = fixtures.insertRoom("Room 1");
         Long seatId = fixtures.insertSeat(roomId, "A", 1);
         Long showtimeId = showtimeIn(roomId);
+        Long bookingId = fixtures.insertBooking(showtimeId, "PENDING");
         jdbcTemplate.update("""
-                update showtime_seats set status = 'HELD', booking_id = 99
+                update showtime_seats set status = 'HELD', booking_id = ?
                 where showtime_id = ? and seat_id = ?
-                """, showtimeId, seatId);
+                """, bookingId, showtimeId, seatId);
 
         seatMap(showtimeId)
                 .andExpect(jsonPath("$.seats[0].bookingId").doesNotExist())

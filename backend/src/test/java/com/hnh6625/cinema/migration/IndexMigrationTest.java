@@ -36,4 +36,26 @@ public class IndexMigrationTest extends AbstractIntegrationTest {
     void showtimes_hasIndexOnMovieIdThenStartTime() {
         assertThat(indexDefinition("ix_showtimes_movie_start")).contains("(movie_id, start_time)");
     }
+
+    @Test
+    void bookings_hasIndexOnShowtimeId() {
+        assertThat(indexDefinition("ix_bookings_showtime_id")).contains("(showtime_id)");
+    }
+
+    @Test
+    void bookings_hasPartialIndexOnExpiresAtForPendingOnly() {
+        assertThat(indexDefinition("ix_bookings_pending_expires_at"))
+                .contains("(expires_at)")
+                .contains("PENDING");
+    }
+
+    @Test
+    void bookingSeats_hasIndexOnShowtimeSeatId() {
+        assertThat(indexDefinition("ix_booking_seats_showtime_seat_id")).contains("(showtime_seat_id)");
+    }
+
+    @Test
+    void showtimeSeats_hasIndexOnBookingId() {
+        assertThat(indexDefinition("ix_showtime_seats_booking_id")).contains("(booking_id)");
+    }
 }

@@ -61,14 +61,15 @@ public class ShowtimeSeatTableMigrationTest extends AbstractIntegrationTest {
         Long roomId = sqlFixtures.insertRoom("Room 1");
         Long seatId = sqlFixtures.insertSeat(roomId, "A", 1);
         Long showtimeId = sqlFixtures.insertShowtime(sqlFixtures.insertMovie(),roomId,18);
+        Long bookingId = sqlFixtures.insertBooking(showtimeId, "PENDING");
 
-        assertThatThrownBy(() -> insertShowtimeSeat(showtimeId, seatId, "AVAILABLE", 99L))
+        assertThatThrownBy(() -> insertShowtimeSeat(showtimeId, seatId, "AVAILABLE", bookingId))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     void heldSeatMustHaveBooking() {
-        Long roomId = sqlFixtures.insertRoom("Roon 1");
+        Long roomId = sqlFixtures.insertRoom("Room 1");
         Long seatId = sqlFixtures.insertSeat(roomId, "A", 1);
         Long showtimeId = sqlFixtures.insertShowtime(sqlFixtures.insertMovie(), roomId, 18);
 
@@ -78,18 +79,18 @@ public class ShowtimeSeatTableMigrationTest extends AbstractIntegrationTest {
 
     @Test
     void heldSeatWithBookingIsAllowed() {
-        Long roomId = sqlFixtures.insertRoom("Roon 1");
+        Long roomId = sqlFixtures.insertRoom("Room 1");
         Long seatId = sqlFixtures.insertSeat(roomId, "A", 1);
         Long showtimeId = sqlFixtures.insertShowtime(sqlFixtures.insertMovie(), roomId, 18);
-
-        insertShowtimeSeat(showtimeId, seatId, "HELD", 99L);
+        Long bookingId = sqlFixtures.insertBooking(showtimeId, "PENDING");
+        insertShowtimeSeat(showtimeId, seatId, "HELD", bookingId);
 
         assertThat(count("showtime_seats")).isEqualTo(1);
     }
 
     @Test
     void seatCanAppearOnlyPerShowtime() {
-        Long roomId = sqlFixtures.insertRoom("Roon 1");
+        Long roomId = sqlFixtures.insertRoom("Room 1");
         Long seatId = sqlFixtures.insertSeat(roomId, "A", 1);
         Long showtimeId = sqlFixtures.insertShowtime(sqlFixtures.insertMovie(), roomId, 18);
 
@@ -134,6 +135,16 @@ public class ShowtimeSeatTableMigrationTest extends AbstractIntegrationTest {
         insertShowtimeSeat(showtimeId, seatId, "AVAILABLE", null);
 
         assertThatThrownBy(() -> jdbc.update("delete from seats where id = ?", seatId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void seatCannotPointToAMissingBooking() {
+        Long roomId = sqlFixtures.insertRoom("Room 1");
+        Long seatId = sqlFixtures.insertSeat(roomId, "A", 1);
+        Long showtimeId = sqlFixtures.insertShowtime(sqlFixtures.insertMovie(), roomId, 18);
+
+        assertThatThrownBy(() -> insertShowtimeSeat(showtimeId, seatId, "HELD", 999_999_999L))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

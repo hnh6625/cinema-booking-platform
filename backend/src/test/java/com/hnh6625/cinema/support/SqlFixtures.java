@@ -58,4 +58,32 @@ public class SqlFixtures {
             """, Long.class, movieId, roomId, start, start.plusHours(2),
                 start.plusHours(2).plusMinutes(15));
     }
+
+    private int userCounter = 0;
+    private int bookingCounter = 0;
+
+    public Long insertUser() {
+        int n = ++userCounter;
+        return jdbc.queryForObject("""
+                insert into users (email, phone, password_hash, role, created_at)
+                values (?, ?, 'hash', 'USER', now())
+                returning id 
+                """, Long.class, "user" + n + "@example.com", String.format("+8490%07d", n));
+    }
+
+    public Long insertBooking(Long userId, Long showtimeId, String status) {
+        boolean confirmed = "CONFIRMED".equals(status);
+        String bookingCode = confirmed ? "BK" + (++bookingCounter) : null;
+        return jdbc.queryForObject("""
+                insert into bookings (user_id, showtime_id, status, total_amount, expires_at,
+                                      booking_code, created_at, confirmed_at)
+                values (?, ?, ?, 0, now() + interval '10 minutes', ?, now(),
+                        case when ? then now() end)
+                returning id
+                """, Long.class, userId, showtimeId, status, bookingCode, confirmed);
+    }
+
+    public Long insertBooking(Long showtimeId, String status) {
+        return insertBooking(insertUser(), showtimeId, status);
+    }
 }
